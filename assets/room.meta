@@ -1,0 +1,13 @@
+{
+  "ver": "1.1.3",
+  "uuid": "f026151e-c89a-439f-b98c-119467d30438",
+  "importer": "folder",
+  "isBundle": true,
+  "bundleName": "room",
+  "priority": 1,
+  "compressionType": {},
+  "optimizeHotUpdate": {},
+  "inlineSpriteFrames": {},
+  "isRemoteBundle": {},
+  "subMetas": {}
+}

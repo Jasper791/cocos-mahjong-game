@@ -1,0 +1,13 @@
+{
+  "ver": "1.1.3",
+  "uuid": "3dadab23-801f-4863-81b3-31019e73fbab",
+  "importer": "folder",
+  "isBundle": true,
+  "bundleName": "game_res",
+  "priority": 1,
+  "compressionType": {},
+  "optimizeHotUpdate": {},
+  "inlineSpriteFrames": {},
+  "isRemoteBundle": {},
+  "subMetas": {}
+}

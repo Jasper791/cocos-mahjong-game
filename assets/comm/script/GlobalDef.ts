@@ -1,0 +1,49 @@
+/**
+ * 全局配置
+ */
+export default class GlobalDef {
+    /**
+     * 服务器 WebSocket 完整地址
+     * 生产环境使用: wss://pre-websocket.richmanstudios.com/mj/ws
+     * 开发环境使用: ws://192.168.10.6:20480/mj/ws
+     */
+    //static readonly _strServerWSAddr: string = "ws://192.168.10.6:20480/mj/ws";
+    static readonly _strServerWSAddr: string = "wss://websocket.richmanstudios.com/mj/ws";
+
+    /**
+     * App 分享二维码  URL
+     */
+    static readonly _strShareAppURL: string = "https://pre-mj-mobile.richmanstudios.com/";
+
+    /**
+     * CDN 静态页面地址
+     */
+    static readonly _strCdnStaticPageURI: string = "";
+
+
+    /**
+     * 亲友圈统计链接
+     */
+    static readonly _strClubStatURL: string = "";
+
+    /**
+     * Ukey
+     */
+    static readonly _strLocalStorageUkey: string = "MJ_weihai__ukey_qi7CCyA2KfdTKqwWB1xx";
+
+    /**
+     * 标准屏幕宽度
+     */
+    static readonly _nStandardScreenWidth = 1920;
+
+    /**
+     * 标准屏幕高度
+     */
+    static readonly _nStandardScreenHeight = 1080;
+
+    /**
+     * 私有化类默认构造器
+     */
+    private constructor() {
+    }
+}
