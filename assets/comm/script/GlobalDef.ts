@@ -1,6 +1,10 @@
 /**
  * 全局配置
  */
+const isProd = false
+const testServerWSAddr = 'wss://pre-websocket.richmanstudios.com/mj/ws'
+const prodServerWSAddr = 'wss://websocket.richmanstudios.com/mj/ws'
+
 export default class GlobalDef {
     /**
      * 服务器 WebSocket 完整地址
@@ -8,7 +12,7 @@ export default class GlobalDef {
      * 开发环境使用: ws://192.168.10.6:20480/mj/ws
      */
     //static readonly _strServerWSAddr: string = "ws://192.168.10.6:20480/mj/ws";
-    static readonly _strServerWSAddr: string = "wss://websocket.richmanstudios.com/mj/ws";
+    static readonly _strServerWSAddr: string = isProd ? prodServerWSAddr : testServerWSAddr;
 
     /**
      * App 分享二维码  URL

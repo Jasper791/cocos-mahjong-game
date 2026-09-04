@@ -1926,7 +1926,7 @@
         "__id__": 58
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 62
@@ -1945,7 +1945,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 200,
+      "width": 400,
       "height": 80
     },
     "_anchorPoint": {
@@ -1957,7 +1957,7 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        -344.511,
+        -237.881,
         2.767,
         0,
         0,
@@ -2005,14 +2005,14 @@
     "_opacity": 255,
     "_color": {
       "__type__": "cc.Color",
-      "r": 54,
-      "g": 75,
-      "b": 114,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 200,
+      "width": 400,
       "height": 80
     },
     "_anchorPoint": {
@@ -2064,7 +2064,9 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_spriteFrame": null,
+    "_spriteFrame": {
+      "__uuid__": "bfd3dfc6-7a2e-45e3-b846-7d2f6e34b4ef"
+    },
     "_type": 1,
     "_sizeMode": 0,
     "_fillType": 0,
@@ -2285,7 +2287,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 198,
+      "width": 398,
       "height": 80
     },
     "_anchorPoint": {
@@ -2297,7 +2299,7 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        -98,
+        -198,
         40,
         0,
         0,
@@ -2489,7 +2491,7 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        79.721,
+        -78.087,
         0,
         0,
         0,
@@ -5173,7 +5175,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 253.32,
+      "width": 251.11,
       "height": 50.4
     },
     "_anchorPoint": {
@@ -5234,7 +5236,7 @@
     "_isSystemFontUsed": true,
     "_spacingX": 0,
     "_batchAsBitmap": false,
-    "_styleFlags": 1,
+    "_styleFlags": 0,
     "_underlineHeight": 0,
     "_N$horizontalAlign": 1,
     "_N$verticalAlign": 1,

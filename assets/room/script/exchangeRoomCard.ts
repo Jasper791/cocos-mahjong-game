@@ -94,6 +94,7 @@ export class ExchangeRoomCard extends cc.Component {
 
     private tokenConfigs: TokenConfig[] = [];
     private selectedTokenConfig: TokenConfig = null as any;
+    private roomCardValue: number = 10;
 
     start() {
         this.fixEditBoxForWebView();
@@ -201,22 +202,22 @@ export class ExchangeRoomCard extends cc.Component {
         }
 
         // ④ 【Web 平台兜底】直接监听节点的 touch，手动触发 EditBox.setFocus() 防止 Cocos 某些版本 bug
-        if (cc.sys.isBrowser || cc.sys.platform === cc.sys.WECHAT_GAME_SUB || cc.sys.platform === cc.sys.WECHAT_GAME || cc.sys.OS_ANDROID || cc.sys.OS_IOS) {
-            eb.node.off(cc.Node.EventType.TOUCH_END);
-            eb.node.on(cc.Node.EventType.TOUCH_END, () => {
-                try {
-                    // 触发原生键盘
-                    if (typeof (eb as any).setFocus === 'function') {
-                        (eb as any).setFocus();
-                    } else if (typeof (eb as any)._editBoxImpl && typeof (eb as any)._editBoxImpl.setFocus === 'function') {
-                        (eb as any)._editBoxImpl.setFocus();
-                    }
-                } catch (e: any) {
-                    cc.warn('[ExchangeRoomCard] 手动 setFocus 失败:', e?.message || e);
-                }
-            });
-            console.info('[ExchangeRoomCard] 已为 EditBox 绑定 TOUCH_END → setFocus，WebView 点击可强制弹出键盘');
-        }
+        // if (cc.sys.isBrowser || cc.sys.platform === cc.sys.WECHAT_GAME_SUB || cc.sys.platform === cc.sys.WECHAT_GAME || cc.sys.OS_ANDROID || cc.sys.OS_IOS) {
+        //     eb.node.off(cc.Node.EventType.TOUCH_END);
+        //     eb.node.on(cc.Node.EventType.TOUCH_END, () => {
+        //         try {
+        //             // 触发原生键盘
+        //             if (typeof (eb as any).setFocus === 'function') {
+        //                 (eb as any).setFocus();
+        //             } else if (typeof (eb as any)._editBoxImpl && typeof (eb as any)._editBoxImpl.setFocus === 'function') {
+        //                 (eb as any)._editBoxImpl.setFocus();
+        //             }
+        //         } catch (e: any) {
+        //             cc.warn('[ExchangeRoomCard] 手动 setFocus 失败:', e?.message || e);
+        //         }
+        //     });
+        //     console.info('[ExchangeRoomCard] 已为 EditBox 绑定 TOUCH_END → setFocus，WebView 点击可强制弹出键盘');
+        // }
     }
 
     private ensureTokenTypeWrapper() {
@@ -319,9 +320,10 @@ export class ExchangeRoomCard extends cc.Component {
                 const t = (event.target as cc.Node).getComponent(cc.Toggle) as cc.Toggle;
                 if (t && t.isChecked) {
                     console.info('[ExchangeRoomCard] 选中 toggle' + i + '，值为:', targetValue);
-                    if (self.inputRoomCards) {
-                        self.inputRoomCards.string = targetValue;
-                    }
+                    self.roomCardValue = parseInt(targetValue, 10) || 0;
+                    // if (self.inputRoomCards) {
+                    //     self.inputRoomCards.string = targetValue;
+                    // }
                 }
             });
         }
@@ -835,7 +837,7 @@ export class ExchangeRoomCard extends cc.Component {
             return;
         }
 
-        const buyCount = parseInt(this.inputRoomCards.string);
+        const buyCount = parseInt(this.roomCardValue.toString(), 10) || 0;
         if (!buyCount || buyCount <= 0) {
             this.showExchangeError('请输入有效的购买数量', '请输入您想购买的房卡数量');
             return;
@@ -916,7 +918,7 @@ export class ExchangeRoomCard extends cc.Component {
             console.info('[ExchangeRoomCard] 钱包地址:', walletAddress);
 
             // 切换到正确的网络
-           // await this.switchToChain(chainId);
+            await this.switchToChain(chainId);
 
             // ✅ 【关键修复-对齐德州】切换链后必须重新创建 provider 和 signer
             // MetaMask 切换链后，原有的 provider 对象不会自动更新，
@@ -1008,7 +1010,8 @@ export class ExchangeRoomCard extends cc.Component {
             const tokenContract = new ethers.Contract(tokenAddress, erc20ABI, signer);
 
             const allowance = await tokenContract.allowance(owner, spender);
-            console.info('[ExchangeRoomCard] 当前授权额度:', ethers.utils.formatUnits(allowance, 18));
+            const decimals = this.selectedTokenConfig?.decimals || 18;
+            console.info('[ExchangeRoomCard] 当前授权额度:', ethers.utils.formatUnits(allowance, decimals));
 
             return allowance.gte(amount);
         } catch (error: any) {
@@ -1037,7 +1040,7 @@ export class ExchangeRoomCard extends cc.Component {
             const walletAddress = await signer.getAddress();
 
             // 切换到正确的网络
-           // await this.switchToChain(chainId);
+            await this.switchToChain(chainId);
 
             // ✅ 【关键修复-对齐德州】切换链后必须重新创建 provider 和 signer
             // MetaMask 切换链后，原有的 provider 对象不会自动更新
@@ -1129,28 +1132,25 @@ export class ExchangeRoomCard extends cc.Component {
             txHash = tx.hash;
             console.info('[ExchangeRoomCard] 原生代币交易已发送，哈希:', txHash);
         } else {
-            // ERC20 代币：先转代币到合约，再调用 purchaseRoomCards
-            console.info('[ExchangeRoomCard] → ERC20代币路径：先转代币到合约，再调用购买');
-            
-            // Step 1: 调用 token 合约的 transfer() 把代币转到房卡合约
-            console.info('[ExchangeRoomCard] [Step 1/2] 转移 ' + tokenSymbol + ' 到合约...');
-            const erc20ABI = ['function transfer(address to, uint256 value) returns (bool)'];
-            const tokenContract = new ethers.Contract(tokenAddress, erc20ABI, signer);
-            
-            const transferTx = await tokenContract.transfer(contractAddress, tokenAmount, {
-                gasLimit: gasLimit
-            });
-            
-            console.info('[ExchangeRoomCard] 代币转移已发送，哈希:', transferTx.hash);
-            const transferReceipt = await transferTx.wait();
-            
-            if (transferReceipt.status !== 1) {
-                throw new Error('代币转移失败');
+            // ERC20 代币：授权房卡合约后，由 purchaseRoomCards 内部 transferFrom 扣款
+            console.info('[ExchangeRoomCard] → ERC20代币路径：检查授权后调用购买');
+            const owner = await signer.getAddress();
+            const hasAllowance = await this.checkTokenAllowance(
+                signer,
+                owner,
+                tokenAddress,
+                contractAddress,
+                tokenAmount
+            );
+
+            if (!hasAllowance) {
+                console.info('[ExchangeRoomCard] 授权额度不足，发起授权交易...');
+                await this.approveToken(signer, tokenAddress, contractAddress, tokenAmount);
+            } else {
+                console.info('[ExchangeRoomCard] 当前授权额度充足，无需重复授权');
             }
-            console.info('[ExchangeRoomCard] 代币转移成功！');
-            
-            // Step 2: 调用 purchaseRoomCards 完成购买
-            console.info('[ExchangeRoomCard] [Step 2/2] 调用 purchaseRoomCards...');
+
+            console.info('[ExchangeRoomCard] 调用 purchaseRoomCards...');
             const purchaseTx = await contract.purchaseRoomCards(tokenAddress, tokenAmount, {
                 gasLimit: gasLimit
             });
