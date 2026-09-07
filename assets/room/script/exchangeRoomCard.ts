@@ -3,6 +3,7 @@ const { ccclass, property } = cc._decorator;
 import AlertDialogFactory from "../../comm/script/AlertDialogFactory";
 import AudioMajordomo from "../../comm/script/AudioMajordomo";
 import GlobalDef from "../../comm/script/GlobalDef";
+import { LoadingManager } from "../../comm/script/Loading/LoadingManager";
 import MsgBus from "../../comm/script/MsgBus";
 import { mod_hallServerProtocol } from "../../hall/script/msg/hall.AllMsg";
 import RoomCardRecordListWndFactory from "./roomCardRecordListWndFactory";
@@ -84,6 +85,9 @@ export class ExchangeRoomCard extends cc.Component {
     @property({ type: cc.Node, tooltip: '房卡数量 ToggleGroup 容器节点（预制体内含 toggle1~toggle5）' })
     private cardValueToggleWrapper: cc.Node = null as any;
 
+    @property({ type: cc.Node, tooltip: 'Loading 节点（可选，若不绑定则使用 LoadingManager）' })
+    private loadingNode: cc.Node = null as any;
+
     /** 代币 Toggle 预制体（tokenTypeToggle.prefab，优先从 resources 加载） */
     private tokenTogglePrefab: cc.Prefab = null as any;
 
@@ -103,6 +107,7 @@ export class ExchangeRoomCard extends cc.Component {
         this.ensureTokenTypeWrapper();
         this.bindCardValueToggleEvents();
         this.requestTokenConfigs();
+        this.hideLoading()
     }
 
     /**
@@ -911,6 +916,8 @@ export class ExchangeRoomCard extends cc.Component {
         const chainId = this.selectedTokenConfig.chainId;
         const tokenSymbol = this.selectedTokenConfig.symbol || '代币';
 
+        this.showLoading();
+
         try {
             await ensureEthersLoaded();
 
@@ -1011,6 +1018,9 @@ export class ExchangeRoomCard extends cc.Component {
             } else {
                 this.showExchangeError('兑换失败，请稍后重试', errMsg);
             }
+        } finally {
+            // LoadingManager.hide();
+            this.hideLoading();
         }
     }
 
@@ -1392,5 +1402,13 @@ export class ExchangeRoomCard extends cc.Component {
         }
         this.exchangeButton.node.active = visible;
         this.exchangeButton.interactable = visible;
+    }
+
+    showLoading(){
+        this.loadingNode.active = true;
+    }
+
+    hideLoading(){
+        this.loadingNode.active = false;
     }
 }
