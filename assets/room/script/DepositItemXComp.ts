@@ -57,7 +57,6 @@ export default class DepositItemXComp extends cc.Component {
         // 注意 prefab 模板节点路径：deposit_item/TitleArea/cardCostLabel（容器）/cardCost（Label）
         //   必须包含中间的 cardCostLabel，否则 cc.find 返回 null → 赋值失败 → 一直显示 "-"
         const lbCardCost = lbByPath('TitleArea/cardCostLabel/cardCost')
-            || lbByPath('TitleArea/cardCostLabel')
             || lbByPath('TitleArea/cardCost');
         if (lbCardCost) {
             const v = rec.roomCards ?? rec.room_cards ?? rec.cardCost;

@@ -1,3 +1,5 @@
+import GlobalDef from './GlobalDef'
+
 export enum WalletProviderType {
     NONE = 'none',
     TOKENPOCKET = 'tokenpocket',
@@ -12,6 +14,7 @@ export enum WalletProviderType {
     UNKNOWN = 'unknown'
 }
 
+const supportChain = GlobalDef._supportChain;
 export class Web3WalletManager {
     private static _instance: Web3WalletManager = null;
     private _isConnected: boolean = false;
@@ -206,6 +209,28 @@ export class Web3WalletManager {
 
     private _getAppWallet(): any {
         return (window as any).richmanWallet;
+    }
+
+    /**
+     * 获取当前可用于发起 RPC 请求(request方法)的钱包 provider
+     * 优先使用 App 注入钱包，其次使用标准 window.ethereum
+     * 供 getChainId / 切链 / 加链 等逻辑统一调用
+     */
+    private _getActiveProvider(): any {
+        if (typeof window === 'undefined') {
+            return null;
+        }
+        if (this._hasAppWallet()) {
+            const appWallet = this._getAppWallet();
+            if (appWallet && typeof appWallet.request === 'function') {
+                return appWallet;
+            }
+        }
+        const ethereum = (window as any).ethereum;
+        if (ethereum && typeof ethereum.request === 'function') {
+            return ethereum;
+        }
+        return null;
     }
 
     public detectProvider(): WalletProviderType {
@@ -409,6 +434,23 @@ export class Web3WalletManager {
             //cc.log('Web3WalletManager: 钱包连接成功!');
             cc.log('Web3WalletManager: 钱包连接成功 钱包地址:', address);
             //cc.log('Web3WalletManager: 提供者类型:', providerType);
+
+            // 【登录链校验】连接成功后校验当前网络是否为支持的目标链
+            // 不是则自动发起切换；钱包中若不存在该链，会在 _switchToChain 内部自动尝试添加
+            try {
+                const isOnSupportedChain = await this.ensureSupportedChain();
+                if (!isOnSupportedChain) {
+                    const chainError = new Error('当前钱包网络不受支持，且自动切换/添加网络失败，请手动切换到 ' + (supportChain as any).chainName + ' 后重试');
+                    cc.warn('Web3WalletManager: 登录时链校验未通过:', chainError.message);
+                    throw chainError;
+                }
+                cc.log('Web3WalletManager: 登录链校验通过，当前已在目标链:', this.getSupportChainId());
+            } catch (chainCheckError: any) {
+                cc.log('Web3WalletManager: 登录时链校验/自动切换失败:', chainCheckError.message || chainCheckError);
+                // 链不匹配视为登录前置条件不满足，阻断本次登录，避免后续签名/合约调用在错误网络上执行
+                throw chainCheckError;
+            }
+
             return address;
 
         } catch (error: any) {
@@ -425,19 +467,129 @@ export class Web3WalletManager {
      * 这里根据实际返回值的类型和格式动态转换为十进制数字字符串
      * @returns 十进制链 ID 字符串（如 "1" = 以太坊主网, "5" = Goerli 测试网, "137" = Polygon），获取失败返回空字符串
      */
+    public getSupportChainId(): string {
+        const rawChainId = (supportChain as any).chainId || 0;
+        // supportChain.chainId 配置的是十六进制字符串(如 '0x527')，
+        // 必须归一化成十进制，才能和 getChainId() 返回的十进制值比较/传给 parseInt(_, 10)
+        const normalized = this.normalizeChainId(rawChainId);
+        return normalized || String(rawChainId);
+    }
+
+    public isSupportedChain(chainId?: string): boolean {
+        const targetChainId = chainId || this.getSupportChainId();
+        const normalized = this.normalizeChainId(targetChainId);
+        return normalized === this.getSupportChainId();
+    }
+
+    public async ensureSupportedChain(rpcUrl?: string): Promise<boolean> {
+        try {
+            if (typeof window === 'undefined') {
+                return false;
+            }
+
+            const provider = this._getActiveProvider();
+            if (!provider) {
+                cc.log('[Web3WalletManager] ensureSupportedChain: wallet provider 不存在');
+                return false;
+            }
+
+            const currentChainId = await this.getChainId();
+            const targetChainId = this.getSupportChainId();
+            if (currentChainId && currentChainId === targetChainId) {
+                return true;
+            }
+
+            cc.log('[Web3WalletManager] 当前链不在支持列表中，准备切换到支持链:', currentChainId || 'unknown', '->', targetChainId);
+            await this._switchToChain(targetChainId, rpcUrl);
+
+            const updatedChainId = await this.getChainId();
+            const isSuccess = updatedChainId === targetChainId;
+            if (!isSuccess) {
+                cc.warn('[Web3WalletManager] ensureSupportedChain: 切链后链 ID 仍不匹配目标链', updatedChainId, targetChainId);
+            }
+            return isSuccess;
+        } catch (error: any) {
+            cc.log('[Web3WalletManager] ensureSupportedChain 失败:', error?.message || error);
+            return false;
+        }
+    }
+
+    private async _switchToChain(chainId: string, rpcUrl?: string): Promise<void> {
+        if (typeof window === 'undefined') {
+            throw new Error('当前环境不支持切换链');
+        }
+
+        const provider = this._getActiveProvider();
+        if (!provider) {
+            throw new Error('未检测到可用的 Ethereum provider');
+        }
+
+        const hexChainId = '0x' + parseInt(chainId, 10).toString(16);
+        try {
+            await provider.request({
+                method: 'wallet_switchEthereumChain',
+                params: [{ chainId: hexChainId }]
+            });
+            cc.log('[Web3WalletManager] _switchToChain: 成功切换到链', chainId, hexChainId);
+            return;
+        } catch (error: any) {
+            // 4902 = 钱包中不存在该链，需要先添加
+            // 部分钱包(如某些 App 内置钱包)可能不返回标准 code，兜底再判断错误信息
+            const isChainNotFound = error?.code === 4902 ||
+                (typeof error?.message === 'string' &&
+                    (error.message.includes('4902') || error.message.toLowerCase().includes('unrecognized chain')));
+            if (!isChainNotFound) {
+                throw error;
+            }
+        }
+
+        const addChainConfig: any = {
+            chainId: hexChainId,
+            chainName: (supportChain as any).chainName || 'AIA Mainnet',
+            nativeCurrency: (supportChain as any).nativeCurrency || {
+                name: 'AIA',
+                symbol: 'AIA',
+                decimals: 18,
+            },
+            rpcUrls: rpcUrl
+                ? [rpcUrl]
+                : ((supportChain as any).rpcUrls && (supportChain as any).rpcUrls.length > 0
+                    ? (supportChain as any).rpcUrls
+                    : []),
+            blockExplorerUrls: (supportChain as any).blockExplorerUrls || []
+        };
+
+        cc.log('[Web3WalletManager] _switchToChain: 链不存在，尝试添加链配置', addChainConfig);
+        await provider.request({
+            method: 'wallet_addEthereumChain',
+            params: [addChainConfig]
+        });
+
+        // 部分钱包在 wallet_addEthereumChain 成功后不会自动切换到新链，需要再显式切换一次
+        try {
+            await provider.request({
+                method: 'wallet_switchEthereumChain',
+                params: [{ chainId: hexChainId }]
+            });
+            cc.log('[Web3WalletManager] _switchToChain: 添加链后成功切换到链', chainId, hexChainId);
+        } catch (switchAfterAddError: any) {
+            cc.log('[Web3WalletManager] _switchToChain: 添加链后再次切换失败:', switchAfterAddError?.message || switchAfterAddError);
+        }
+    }
+
     public async getChainId(): Promise<string> {
         try {
             if (typeof window === 'undefined') {
                 return '';
             }
 
-            const ethereum = (window as any).ethereum;
-            if (!ethereum) {
-                cc.log('[Web3WalletManager] getChainId: window.ethereum 不存在');
+            const provider = this._getActiveProvider();
+            if (!provider) {
+                cc.log('[Web3WalletManager] getChainId: 未检测到可用的钱包 provider');
                 return '';
             }
 
-            const rawChainId = await ethereum.request({ method: 'eth_chainId' });
+            const rawChainId = await provider.request({ method: 'eth_chainId' });
             if (rawChainId === null || rawChainId === undefined) {
                 return '';
             }

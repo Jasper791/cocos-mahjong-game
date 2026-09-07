@@ -92,6 +92,12 @@ export default class AlertDialogComp extends cc.Component {
      */
     onOK() {
     }
+
+    /**
+     * 当点击 "关闭"
+     */
+    onClose() {
+    }
 }
 
 ///////////////////////////////////////////////////////////////////////
@@ -108,7 +114,7 @@ function __regUIEvent(SELF: AlertDialogComp): void {
 
     cc.find("PrimeDialog/Bottom/Button_OK_", SELF.node).on(
         cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
-            if ("function" == typeof(SELF.onOK)) {
+            if ("function" == typeof (SELF.onOK)) {
                 let oMaskNode = cc.find("Mask", SELF.node);
                 let oPrimeDialogNode = cc.find("PrimeDialog", SELF.node);
 
@@ -128,4 +134,27 @@ function __regUIEvent(SELF: AlertDialogComp): void {
             }
         }
     );
+
+    // cc.find("PrimeDialog/Top/Button_Close_", SELF.node).on(
+    //     cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
+
+    //         let oMaskNode = cc.find("Mask", SELF.node);
+    //         let oPrimeDialogNode = cc.find("PrimeDialog", SELF.node);
+
+    //         // 事先停止缓动效果
+    //         cc.Tween.stopAllByTarget(oMaskNode);
+    //         cc.Tween.stopAllByTarget(oPrimeDialogNode);
+
+    //         // 增加缓动效果
+    //         cc.tween(oMaskNode)
+    //             .to(0.12, { opacity: 0, })
+    //             .start();
+
+    //         cc.tween(oPrimeDialogNode)
+    //             .to(0.12, { position: cc.v3(0, 0), opacity: 128, scale: 0.84, })
+    //             .call(() => { SELF?.onClose(); SELF.hide(); })
+    //             .start();
+    //     }
+
+    // );
 }

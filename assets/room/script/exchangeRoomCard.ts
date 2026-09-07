@@ -2,6 +2,7 @@ const { ccclass, property } = cc._decorator;
 
 import AlertDialogFactory from "../../comm/script/AlertDialogFactory";
 import AudioMajordomo from "../../comm/script/AudioMajordomo";
+import GlobalDef from "../../comm/script/GlobalDef";
 import MsgBus from "../../comm/script/MsgBus";
 import { mod_hallServerProtocol } from "../../hall/script/msg/hall.AllMsg";
 import RoomCardRecordListWndFactory from "./roomCardRecordListWndFactory";
@@ -202,22 +203,22 @@ export class ExchangeRoomCard extends cc.Component {
         }
 
         // ④ 【Web 平台兜底】直接监听节点的 touch，手动触发 EditBox.setFocus() 防止 Cocos 某些版本 bug
-        // if (cc.sys.isBrowser || cc.sys.platform === cc.sys.WECHAT_GAME_SUB || cc.sys.platform === cc.sys.WECHAT_GAME || cc.sys.OS_ANDROID || cc.sys.OS_IOS) {
-        //     eb.node.off(cc.Node.EventType.TOUCH_END);
-        //     eb.node.on(cc.Node.EventType.TOUCH_END, () => {
-        //         try {
-        //             // 触发原生键盘
-        //             if (typeof (eb as any).setFocus === 'function') {
-        //                 (eb as any).setFocus();
-        //             } else if (typeof (eb as any)._editBoxImpl && typeof (eb as any)._editBoxImpl.setFocus === 'function') {
-        //                 (eb as any)._editBoxImpl.setFocus();
-        //             }
-        //         } catch (e: any) {
-        //             cc.warn('[ExchangeRoomCard] 手动 setFocus 失败:', e?.message || e);
-        //         }
-        //     });
-        //     console.info('[ExchangeRoomCard] 已为 EditBox 绑定 TOUCH_END → setFocus，WebView 点击可强制弹出键盘');
-        // }
+        if (cc.sys.isBrowser || cc.sys.platform === cc.sys.WECHAT_GAME_SUB || cc.sys.platform === cc.sys.WECHAT_GAME || cc.sys.OS_ANDROID || cc.sys.OS_IOS) {
+            eb.node.off(cc.Node.EventType.TOUCH_END);
+            eb.node.on(cc.Node.EventType.TOUCH_END, () => {
+                try {
+                    // 触发原生键盘
+                    if (typeof (eb as any).setFocus === 'function') {
+                        (eb as any).setFocus();
+                    } else if (typeof (eb as any)._editBoxImpl && typeof (eb as any)._editBoxImpl.setFocus === 'function') {
+                        (eb as any)._editBoxImpl.setFocus();
+                    }
+                } catch (e: any) {
+                    cc.warn('[ExchangeRoomCard] 手动 setFocus 失败:', e?.message || e);
+                }
+            });
+            console.info('[ExchangeRoomCard] 已为 EditBox 绑定 TOUCH_END → setFocus，WebView 点击可强制弹出键盘');
+        }
     }
 
     private ensureTokenTypeWrapper() {
@@ -320,7 +321,7 @@ export class ExchangeRoomCard extends cc.Component {
                 const t = (event.target as cc.Node).getComponent(cc.Toggle) as cc.Toggle;
                 if (t && t.isChecked) {
                     console.info('[ExchangeRoomCard] 选中 toggle' + i + '，值为:', targetValue);
-                    self.roomCardValue = parseInt(targetValue, 10) || 0;
+                    self.roomCardValue = parseInt(targetValue, 10)
                     // if (self.inputRoomCards) {
                     //     self.inputRoomCards.string = targetValue;
                     // }
@@ -828,7 +829,7 @@ export class ExchangeRoomCard extends cc.Component {
 
     async onExchangeButtonClick() {
         // 防重复点击：点击后立即隐藏按钮，等提示框弹出后再恢复
-        this.setExchangeButtonVisible(false);
+        //this.setExchangeButtonVisible(false);
 
         await ensureEthersLoaded();
 
@@ -837,7 +838,7 @@ export class ExchangeRoomCard extends cc.Component {
             return;
         }
 
-        const buyCount = parseInt(this.roomCardValue.toString(), 10) || 0;
+        const buyCount = parseInt(this.inputRoomCards.string)|| this.roomCardValue || 0;
         if (!buyCount || buyCount <= 0) {
             this.showExchangeError('请输入有效的购买数量', '请输入您想购买的房卡数量');
             return;
@@ -887,6 +888,8 @@ export class ExchangeRoomCard extends cc.Component {
     }
 
     private async callBuyRoomCardContract(buyCount: number) {
+        console.info('代币配置', this.selectedTokenConfig);
+        console.info('购买数量', buyCount);
         if (!this.selectedTokenConfig) {
             this.showExchangeError('未选择代币配置', '请关闭页面重新打开后再试');
             return;
@@ -938,7 +941,18 @@ export class ExchangeRoomCard extends cc.Component {
             const adjustedTokenAmount = ethers.BigNumber.from(tokenAmount.toString());
 
             if (!isNativeToken) {
-                console.info('[ExchangeRoomCard] ERC20代币使用transfer方式，无需授权');
+                // ✅ ERC20 代币：步骤1 - 检查代币授权（使用调整后的数量）
+                console.info('card', '🔷 [步骤 1/2] 检查代币授权...');
+                const isApproved = await this.checkTokenAllowance(newSigner, newWalletAddress, tokenAddress, contractAddress, adjustedTokenAmount);
+
+                if (!isApproved) {
+                    // ✅ ERC20 代币：步骤2 - 发起代币授权（使用调整后的数量）
+                    console.info('card', '🔷 [步骤 2/2] 当前授权不足，发起代币授权...');
+                    await this.approveToken(newSigner, tokenAddress, contractAddress, adjustedTokenAmount);
+                    console.info('card', '✅ 代币授权成功');
+                } else {
+                    console.info('card', '✅ 当前授权充足，跳过授权步骤');
+                }
             } else {
                 console.info('[ExchangeRoomCard] 原生代币无需授权');
             }
@@ -1010,8 +1024,7 @@ export class ExchangeRoomCard extends cc.Component {
             const tokenContract = new ethers.Contract(tokenAddress, erc20ABI, signer);
 
             const allowance = await tokenContract.allowance(owner, spender);
-            const decimals = this.selectedTokenConfig?.decimals || 18;
-            console.info('[ExchangeRoomCard] 当前授权额度:', ethers.utils.formatUnits(allowance, decimals));
+            console.info('[ExchangeRoomCard] 当前授权额度:', ethers.utils.formatUnits(allowance, 18));
 
             return allowance.gte(amount);
         } catch (error: any) {
@@ -1040,7 +1053,7 @@ export class ExchangeRoomCard extends cc.Component {
             const walletAddress = await signer.getAddress();
 
             // 切换到正确的网络
-            await this.switchToChain(chainId);
+            // await this.switchToChain(chainId);
 
             // ✅ 【关键修复-对齐德州】切换链后必须重新创建 provider 和 signer
             // MetaMask 切换链后，原有的 provider 对象不会自动更新
@@ -1121,7 +1134,7 @@ export class ExchangeRoomCard extends cc.Component {
         console.info('[ExchangeRoomCard] ============================');
 
         let txHash: string;
-        
+
         if (isNativeToken) {
             // 原生代币：通过 msg.value 传递
             console.info('[ExchangeRoomCard] → 原生代币路径：发送 value =', formattedAmount);
@@ -1132,36 +1145,19 @@ export class ExchangeRoomCard extends cc.Component {
             txHash = tx.hash;
             console.info('[ExchangeRoomCard] 原生代币交易已发送，哈希:', txHash);
         } else {
-            // ERC20 代币：授权房卡合约后，由 purchaseRoomCards 内部 transferFrom 扣款
-            console.info('[ExchangeRoomCard] → ERC20代币路径：检查授权后调用购买');
-            const owner = await signer.getAddress();
-            const hasAllowance = await this.checkTokenAllowance(
-                signer,
-                owner,
-                tokenAddress,
-                contractAddress,
-                tokenAmount
-            );
-
-            if (!hasAllowance) {
-                console.info('[ExchangeRoomCard] 授权额度不足，发起授权交易...');
-                await this.approveToken(signer, tokenAddress, contractAddress, tokenAmount);
-            } else {
-                console.info('[ExchangeRoomCard] 当前授权额度充足，无需重复授权');
-            }
-
-            console.info('[ExchangeRoomCard] 调用 purchaseRoomCards...');
+            // Step 2: 调用 purchaseRoomCards 完成购买
+            console.info('[ExchangeRoomCard] [Step 2/2] 调用 purchaseRoomCards...');
             const purchaseTx = await contract.purchaseRoomCards(tokenAddress, tokenAmount, {
                 gasLimit: gasLimit
             });
-            
+
             console.info('[ExchangeRoomCard] 购买交易已发送，哈希:', purchaseTx.hash);
             const purchaseReceipt = await purchaseTx.wait();
-            
+
             if (purchaseReceipt.status !== 1) {
                 throw new Error('购买交易失败');
             }
-            
+
             txHash = purchaseTx.hash;
         }
 
@@ -1174,7 +1170,7 @@ export class ExchangeRoomCard extends cc.Component {
      */
     private async getTokenBalance(signer: any, address: string, tokenAddress: string, isNativeToken: boolean): Promise<any> {
         const provider = signer.provider || signer;
-        
+
         if (isNativeToken) {
             return await provider.getBalance(address);
         } else {
@@ -1188,35 +1184,35 @@ export class ExchangeRoomCard extends cc.Component {
      * 带余额检查的交易执行：交易后对比余额是否确实减少
      */
     private async executePurchaseWithBalanceCheck(
-        signer: any, 
-        contractAddress: string, 
-        tokenAddress: string, 
-        tokenAmount: any, 
+        signer: any,
+        contractAddress: string,
+        tokenAddress: string,
+        tokenAmount: any,
         isNativeToken: boolean,
         balanceBefore: any
     ): Promise<string> {
         // 先执行交易
         const txHash = await this.executePurchase(signer, contractAddress, tokenAddress, tokenAmount, isNativeToken);
-        
+
         // 交易后对比余额
         try {
             const address = await signer.getAddress();
             const balanceAfter = await this.getTokenBalance(signer, address, tokenAddress, isNativeToken);
             const decimals = this.selectedTokenConfig?.decimals || 18;
             const tokenSymbol = this.selectedTokenConfig?.symbol || '代币';
-            
+
             const balanceBeforeFormatted = ethers.utils.formatUnits(balanceBefore, decimals);
             const balanceAfterFormatted = ethers.utils.formatUnits(balanceAfter, decimals);
             const diff = balanceBefore.sub(balanceAfter);
             const diffFormatted = ethers.utils.formatUnits(diff, decimals);
             const expectedFormatted = ethers.utils.formatUnits(tokenAmount, decimals);
-            
+
             console.info('[ExchangeRoomCard] ======== 余额对比 ========');
             console.info('[ExchangeRoomCard] 交易前余额:', balanceBeforeFormatted, tokenSymbol);
             console.info('[ExchangeRoomCard] 交易后余额:', balanceAfterFormatted, tokenSymbol);
             console.info('[ExchangeRoomCard] 余额变化:   ', diffFormatted, tokenSymbol);
             console.info('[ExchangeRoomCard] 预期扣除:   ', expectedFormatted, tokenSymbol);
-            
+
             if (isNativeToken) {
                 // 原生代币：余额应该减少（包含gas费）
                 // 允许误差在 0 ~ tokenAmount+0.01 范围内（考虑gas费）
@@ -1231,7 +1227,7 @@ export class ExchangeRoomCard extends cc.Component {
                 // ERC20代币：余额应该减少约 tokenAmount
                 const diffNum = parseFloat(diffFormatted);
                 const expectedNum = parseFloat(expectedFormatted);
-                
+
                 if (diffNum > 0 && Math.abs(diffNum - expectedNum) <= expectedNum * 0.01) {
                     console.info('[ExchangeRoomCard] ✅ ERC20代币扣除验证通过');
                 } else if (diffNum === 0) {
@@ -1247,44 +1243,82 @@ export class ExchangeRoomCard extends cc.Component {
                 }
             }
             console.info('[ExchangeRoomCard] ================================');
-            
+
         } catch (e) {
             console.warn('[ExchangeRoomCard] 余额对比失败:', e?.message || e);
         }
-        
+
         return txHash;
     }
 
-    private async switchToChain(chainId: string) {
-          const hexChainId = '0x' + parseInt(chainId).toString(16);
+    /**
+      * 切换到指定链（如果当前已经在目标链，则不处理）
+     */
+    private async switchToChain(chainId: string): Promise<void> {
+        const ethereum = (window as any).ethereum;
+
+        if (!ethereum) {
+            throw new Error('MetaMask 未安装');
+        }
+
+        const targetChainId = Number(chainId);
+        const targetHexChainId = `0x${targetChainId.toString(16)}`;
 
         try {
-          
-            await (window as any).ethereum.request({
-                method: 'wallet_switchEthereumChain',
-                params: [{ chainId: hexChainId }]
+            // 1. 获取当前链 ID
+            const currentHexChainId = await ethereum.request({
+                method: 'eth_chainId',
             });
-            console.info('[ExchangeRoomCard] 成功切换到链:', chainId, hexChainId);
+
+            console.log(
+                '[ExchangeRoomCard] 当前链:',
+                currentHexChainId,
+                '目标链:',
+                targetHexChainId
+            );
+
+            // 2. 当前已经是目标链，直接返回
+            if (currentHexChainId.toLowerCase() === targetHexChainId.toLowerCase()) {
+                console.log('[ExchangeRoomCard] 已在目标链，无需切换');
+                return;
+            }
+
+            // 3. 切换链
+            await ethereum.request({
+                method: 'wallet_switchEthereumChain',
+                params: [{ chainId: targetHexChainId }],
+            });
+
+            console.log('[ExchangeRoomCard] 成功切换到链:', chainId);
         } catch (error: any) {
+            // 4. 钱包没有该链，添加链
             if (error.code === 4902) {
-                console.warn('[ExchangeRoomCard] 链不存在，尝试添加:', error.message);
-                const hexChainId = '0x' + parseInt(chainId).toString(16);
-                await (window as any).ethereum.request({
+                console.warn('[ExchangeRoomCard] 链不存在，开始添加');
+                const supportChain = GlobalDef._supportChain
+
+                await ethereum.request({
                     method: 'wallet_addEthereumChain',
-                    params: [{
-                        chainId: hexChainId,
-                        chainName: this.selectedTokenConfig?.chainName || 'Unknown',
-                        nativeCurrency: {
-                            name: this.selectedTokenConfig?.chainSymbol || this.selectedTokenConfig?.chainName || 'Unknown',
-                            symbol: this.selectedTokenConfig?.chainSymbol || 'ETH',
-                            decimals: 18
+                    params: [
+                        {
+                            chainId: targetHexChainId,
+                            chainName: this.selectedTokenConfig?.chainName || 'Unknown',
+                            nativeCurrency: {
+                                name:
+                                    this.selectedTokenConfig?.chainSymbol ||
+                                    this.selectedTokenConfig?.chainName ||
+                                    supportChain.chainName || 'ETH',
+                                symbol: this.selectedTokenConfig?.chainSymbol || supportChain.chainSymbol || 'ETH',
+                                decimals: 18,
+                            },
+                            rpcUrls: supportChain.rpcUrls,
+                            blockExplorerUrls: supportChain.blockExplorerUrls,
                         },
-                        rpcUrls: [this.selectedTokenConfig?.rpcUrl || ''],
-                        blockExplorerUrls: []
-                    }]
+                    ],
                 });
-                console.info('[ExchangeRoomCard] 成功添加并切换到链:', chainId);
+
+                console.log('[ExchangeRoomCard] 添加链成功');
             } else {
+                console.error('[ExchangeRoomCard] 切链失败:', error);
                 throw error;
             }
         }
