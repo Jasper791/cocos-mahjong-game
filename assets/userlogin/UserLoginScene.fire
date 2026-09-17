@@ -3219,7 +3219,7 @@
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
     "_spriteFrame": {
-      "__uuid__": "f0b38cd8-99ce-4ec5-8ba3-d8e1b8a705e5"
+      "__uuid__": "f51f1029-9ff5-44a1-814a-a4f7a5fca3e4"
     },
     "_type": 0,
     "_sizeMode": 0,
@@ -3307,7 +3307,7 @@
       "ctor": "Float64Array",
       "array": [
         0,
-        -202.258,
+        -307.105,
         0,
         0,
         0,
@@ -3650,7 +3650,7 @@
     "_left": 0,
     "_right": 0,
     "_top": 0,
-    "_bottom": 256.142,
+    "_bottom": 151.29500000000002,
     "_verticalCenter": 0,
     "_horizontalCenter": 0,
     "_isAbsLeft": true,
@@ -3708,7 +3708,7 @@
       "ctor": "Float64Array",
       "array": [
         0,
-        -372.172,
+        -83.844,
         0,
         0,
         0,
@@ -3881,8 +3881,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 784,
-      "height": 108.48
+      "width": 984.72,
+      "height": 156.48
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -3893,8 +3893,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        0,
-        0,
+        23.217,
+        4.744,
         0,
         0,
         0,
@@ -3933,8 +3933,8 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_string": "抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防上当受骗。\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。",
-    "_N$string": "抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防上当受骗。\n适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。",
+    "_string": "CornGame 是集德州扑克、斗牛、麻将等热门玩法于一体的去中心化棋牌游戏平\n台，基于区块链技术构建公平、透明、安全的游戏生态，为全球玩家提供高品\n质、多元化的 Web3 棋牌游戏体验。",
+    "_N$string": "CornGame 是集德州扑克、斗牛、麻将等热门玩法于一体的去中心化棋牌游戏平\n台，基于区块链技术构建公平、透明、安全的游戏生态，为全球玩家提供高品\n质、多元化的 Web3 棋牌游戏体验。",
     "_fontSize": 28,
     "_lineHeight": 48,
     "_enableWrapText": true,
@@ -3966,7 +3966,7 @@
     "_right": 0,
     "_top": 0,
     "_bottom": 0,
-    "_verticalCenter": -372.172,
+    "_verticalCenter": -83.844,
     "_horizontalCenter": 0,
     "_isAbsLeft": true,
     "_isAbsRight": true,
@@ -5613,7 +5613,7 @@
       "ctor": "Float64Array",
       "array": [
         0,
-        0,
+        7.739000000000033,
         0,
         0,
         0,
@@ -5650,8 +5650,8 @@
     "_alignFlags": 45,
     "_left": 0,
     "_right": 0,
-    "_top": 0,
-    "_bottom": 0,
+    "_top": -7.739000000000048,
+    "_bottom": 7.739000000000048,
     "_verticalCenter": 0,
     "_horizontalCenter": 0,
     "_isAbsLeft": true,
@@ -5920,7 +5920,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 800,
+      "width": 380,
       "height": 380
     },
     "_anchorPoint": {
@@ -5933,7 +5933,7 @@
       "ctor": "Float64Array",
       "array": [
         0,
-        153.905,
+        231.294,
         0,
         0,
         0,
@@ -5973,7 +5973,7 @@
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
     "_spriteFrame": {
-      "__uuid__": "abf44155-3b26-4068-8689-3c2872bfa106"
+      "__uuid__": "3c597579-fcda-479c-be00-c3f1f8952647"
     },
     "_type": 0,
     "_sizeMode": 0,
