@@ -10910,7 +10910,7 @@
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
     "_spriteFrame": {
-      "__uuid__": "f0b38cd8-99ce-4ec5-8ba3-d8e1b8a705e5"
+      "__uuid__": "f51f1029-9ff5-44a1-814a-a4f7a5fca3e4"
     },
     "_type": 0,
     "_sizeMode": 0,
@@ -11487,7 +11487,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 800,
+      "width": 380,
       "height": 380
     },
     "_anchorPoint": {
@@ -11540,7 +11540,7 @@
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
     "_spriteFrame": {
-      "__uuid__": "abf44155-3b26-4068-8689-3c2872bfa106"
+      "__uuid__": "3c597579-fcda-479c-be00-c3f1f8952647"
     },
     "_type": 0,
     "_sizeMode": 0,
