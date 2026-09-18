@@ -2,7 +2,7 @@
  * 全局配置
  */
 
-const isProd = true; // 这里可以根据实际环境变量判断是否为生产环境
+const isProd = false; // 这里可以根据实际环境变量判断是否为生产环境
 
 const supportChain = {
     chainId: isProd ? '0x527' : '0x528',
