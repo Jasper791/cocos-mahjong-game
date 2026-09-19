@@ -105,7 +105,7 @@ export class ExchangeRoomCard extends cc.Component {
         this.fixEditBoxForWebView();
         this.bindUIEvents();
         this.ensureTokenTypeWrapper();
-        this.bindCardValueToggleEvents();
+        // this.bindCardValueToggleEvents();
         this.requestTokenConfigs();
         this.hideLoading()
     }
@@ -843,7 +843,7 @@ export class ExchangeRoomCard extends cc.Component {
             return;
         }
 
-        const buyCount = parseInt(this.inputRoomCards.string)|| this.roomCardValue || 0;
+        const buyCount = parseInt(this.inputRoomCards.string) || 0;
         if (!buyCount || buyCount <= 0) {
             this.showExchangeError('请输入有效的购买数量', '请输入您想购买的房卡数量');
             return;
