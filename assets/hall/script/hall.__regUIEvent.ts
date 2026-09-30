@@ -252,7 +252,7 @@ export function __regUIEvent(SELF: HallScene): void {
                                 ruleItem: oRuleKeyAndValArray,
                             })
                         );
-                        console.log(`[hall.__regUIEvent] 创建房间, gameType0 = ${nGameType0}, gameType1 = ${nGameType1}`);
+                        console.log(`[hall.__regUIEvent] 创建房间, gameType0 = ${nGameType0}, gameType1 = ${nGameType1}`, 'ruleItem', oRuleKeyAndValArray);
                         oThatComp.close();
                     };
                 }, true);
