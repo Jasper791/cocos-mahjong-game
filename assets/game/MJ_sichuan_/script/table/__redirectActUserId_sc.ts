@@ -1,5 +1,9 @@
 // @import
 import MahjongTableComp from "./MahjongTableComp_sc";
+import UserData from "../../../../bizdata/script/UserData";
+
+/** 服务器没下发剩余时间时的默认出牌时间, 单位 = 秒 */
+const DEFAULT_ACT_SECONDS = 30;
 
 /**
  * 重新定向活动用户 Id, 同时修改剩余卡牌数量
@@ -84,20 +88,23 @@ export function __redirectActUserId(
     SELF.unschedule(funTimerSchedule);
 
     if (nRemainTime <= 0) {
-        // 隐藏节点
-        cc.find("PointerArea/Timer", SELF.node).active = false;
-        return;
+        // 服务器没下发剩余时间, 使用默认 30 秒
+        nRemainTime = DEFAULT_ACT_SECONDS;
     }
 
+    const bIsMe = (nUserId == UserData.getMyData().getUserId());
     const oTimerNode = cc.find("PointerArea/Timer", SELF.node);
     cc.Tween.stopAllByTarget(oTimerNode);
     oTimerNode.getComponent(cc.Label).string = "";
     oTimerNode.opacity = 255;
+    oTimerNode.color = cc.Color.WHITE;
 
     funTimerSchedule = () => {
         // 设置倒计时数字
         oTimerNode.getComponent(cc.Label).string = Math.max(0, nRemainTime).toString();
         oTimerNode.active = true;
+        // 最后 5 秒变红
+        oTimerNode.color = (nRemainTime <= 5) ? cc.Color.RED : cc.Color.WHITE;
 
         if (nRemainTime >= 0) {
             cc.tween(oTimerNode)
@@ -112,6 +119,11 @@ export function __redirectActUserId(
             cc.tween(oTimerNode)
                 .to(8.00, { opacity: 0 })
                 .start();
+        }
+
+        // 倒计时归零, 轮到自己才自动操作 (出牌 / 过)
+        if (0 == nRemainTime && bIsMe) {
+            SELF.randomChuPai();
         }
 
         --nRemainTime;

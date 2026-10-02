@@ -1,5 +1,10 @@
 ﻿//#region @import
 import MahjongChiPengGangGroupFactory from "./MahjongChiPengGangGroupFactory_sc";
+import MahjongInHandGroupComp from "./MahjongInHandGroupComp_sc";
+import MahjongTileDef from "../MahjongTileDef_sc";
+import MsgBus from "../../../../comm/script/MsgBus";
+import UserData from "../../../../bizdata/script/UserData";
+import { mod_MJ_sichuan_Protocol } from "../msg/AllMsg.ver_MJ_sichuan_";
 import MahjongSeatIndexer from "./MahjongSeatIndexer_sc";
 import MahjongTileOpComp from "./MahjongTileOpComp_sc";
 import PlayerInfoPaneComp from "./PlayerInfoPaneComp_sc";
@@ -75,6 +80,11 @@ export default class MahjongTableComp extends cc.Component {
      * 座位索引器
      */
     _oMahjongSeatIndexer: MahjongSeatIndexer = null;
+
+    /**
+     * 各玩家的缺门花色, 值为 MahjongTileDef.getSuit() 的返回值 (20 万 / 40 条 / 80 饼)
+     */
+    readonly _oQueMenSuitMap: { [nUserId: number]: number } = {};
 
     // /**
     //  * onLoad
@@ -358,6 +368,76 @@ export default class MahjongTableComp extends cc.Component {
      */
     redirectActUserId(nUserId: number, nCurrRoundIndex: number, nRemainCardNum: number, nRemainTime: number = -1): void {
         __redirectActUserId(this, nUserId, nCurrRoundIndex, nRemainCardNum, nRemainTime);
+    }
+
+    /**
+     * 倒计时结束时, 替自己自动操作:
+     * 碰杠胡提示还开着 -> 发 "过"; 否则随机出一张牌
+     * 
+     * @param bAfterGuo 是否是 "过" 之后的二次调用
+     */
+    randomChuPai(bAfterGuo: boolean = false): void {
+        const oMsgCodeDef = mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef;
+
+        // 1. 碰杠胡提示还开着, 先 "过"
+        const oOpArea = cc.find("Canvas/InteractionArea/ChiPengGangHuOpArea");
+        if (!bAfterGuo && null != oOpArea && oOpArea.active) {
+            cc.log("倒计时结束, 自动选择 [过]");
+            oOpArea.active = false;
+            MsgBus.getInstance().sendMsg(
+                oMsgCodeDef._MahjongGuoCmd,
+                mod_MJ_sichuan_Protocol.msg.MahjongGuoCmd.create({})
+            );
+            // 自摸后提示 "过" 完, 还得继续出牌, 稍等一下再试
+            this.scheduleOnce(() => this.randomChuPai(true), 0.5);
+            return;
+        }
+
+        const oGroup = cc.find("Seat_0_/MahjongInHandArea", this.node)
+            .getComponentInChildren(MahjongInHandGroupComp);
+
+        // 2. 不是我的出牌时机 / 已经出过了 / 没有摸牌, 都不处理
+        if (null == oGroup ||
+            !oGroup._bCanInteractive ||
+            oGroup._bChuPaiAnimFinished ||
+            null == oGroup._nMahjongMoPai ||
+            oGroup._nMahjongMoPai <= 0) {
+            return;
+        }
+
+        // 3. 候选牌 = 手牌 + 摸牌
+        // doMahjongChuPai 用 delete 删牌, 数组里可能有空洞, 要过滤
+        let oPool: Array<number> = (oGroup._oMahjongInHandArray || [])
+            .filter(nT => null != nT && nT > 0 && nT != MahjongTileDef.MASK_VAL);
+
+        if (oGroup._nMahjongMoPai != MahjongTileDef.MASK_VAL) {
+            oPool.push(oGroup._nMahjongMoPai);
+        }
+
+        if (oPool.length <= 0) {
+            return;
+        }
+
+        // 4. 定缺: 手里还有缺门牌, 就必须先打缺门
+        const nQueSuit = this._oQueMenSuitMap[UserData.getMyData().getUserId()];
+
+        if (null != nQueSuit) {
+            const oQuePool = oPool.filter(nT => MahjongTileDef.getSuit(nT) == nQueSuit);
+
+            if (oQuePool.length > 0) {
+                oPool = oQuePool;
+            }
+        }
+
+        // 5. 随机选一张, 直接发出牌命令,
+        // 动画由服务器返回的 MahjongChuPaiResult 触发
+        const nChuPai = oPool[Math.floor(Math.random() * oPool.length)];
+        cc.log(`倒计时结束, 自动出牌: ${nChuPai}`);
+
+        MsgBus.getInstance().sendMsg(
+            oMsgCodeDef._MahjongChuPaiCmd,
+            mod_MJ_sichuan_Protocol.msg.MahjongChuPaiCmd.create({ t: nChuPai })
+        );
     }
 
     /**
