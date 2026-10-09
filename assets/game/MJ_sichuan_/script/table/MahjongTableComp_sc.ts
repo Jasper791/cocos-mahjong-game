@@ -1,11 +1,7 @@
 ﻿//#region @import
 import MahjongChiPengGangGroupFactory from "./MahjongChiPengGangGroupFactory_sc";
-import MahjongInHandGroupComp from "./MahjongInHandGroupComp_sc";
-import MahjongTileDef from "../MahjongTileDef_sc";
-import MsgBus from "../../../../comm/script/MsgBus";
-import UserData from "../../../../bizdata/script/UserData";
-import { mod_MJ_sichuan_Protocol } from "../msg/AllMsg.ver_MJ_sichuan_";
 import MahjongSeatIndexer from "./MahjongSeatIndexer_sc";
+import MahjongTileDef from "../MahjongTileDef_sc";
 import MahjongTileOpComp from "./MahjongTileOpComp_sc";
 import PlayerInfoPaneComp from "./PlayerInfoPaneComp_sc";
 import { __addMahjongChiPengGangGroup } from "./__addMahjongChiPengGangGroup_sc";
@@ -59,6 +55,8 @@ export type PlayerData = {
     mahjongInHand?: Array<number>,
     /** 麻将摸牌 */
     mahjongMoPai?: number,
+    /** 缺门花色, 0 或缺省 = 未定缺 */
+    queMen?: number,
 }
 
 /**
@@ -80,11 +78,6 @@ export default class MahjongTableComp extends cc.Component {
      * 座位索引器
      */
     _oMahjongSeatIndexer: MahjongSeatIndexer = null;
-
-    /**
-     * 各玩家的缺门花色, 值为 MahjongTileDef.getSuit() 的返回值 (20 万 / 40 条 / 80 饼)
-     */
-    readonly _oQueMenSuitMap: { [nUserId: number]: number } = {};
 
     // /**
     //  * onLoad
@@ -169,6 +162,83 @@ export default class MahjongTableComp extends cc.Component {
 
         if (null != oPlayerInfoAreaNode) {
             oPlayerInfoAreaNode.opacity = bOffline ? 100 : 255;
+        }
+    }
+
+    /**
+     * 设置玩家缺门标记
+     * 
+     * @param nUserId 用户 Id
+     * @param nQueMen 缺门编号, 0 = 未定缺 ( 隐藏标记 )
+     */
+    setPlayerQueMen(nUserId: number, nQueMen: number): void {
+        if (nUserId <= 0) {
+            return;
+        }
+
+        const oPlayerData = this._oPlayerDataMap[nUserId];
+
+        if (null == oPlayerData) {
+            // 玩家还没落座, 缺门数据由 Scene 缓存, 落座后会再恢复一次
+            return;
+        }
+
+        oPlayerData.queMen = nQueMen;
+
+        const nSeatIndexAtClient = this._oMahjongSeatIndexer.getSeatIndexAtClient(oPlayerData.seatIndexAtServer);
+        const oPlayerInfoAreaNode = cc.find(`Seat_${nSeatIndexAtClient}_/PlayerInfoArea`, this.node);
+
+        if (null == oPlayerInfoAreaNode) {
+            return;
+        }
+
+        const strText = MahjongTileDef.queMenToText(nQueMen);
+        let oMarkNode = cc.find("QueMenMark", oPlayerInfoAreaNode);
+
+        if ("" == strText) {
+            if (null != oMarkNode) {
+                oMarkNode.active = false;
+            }
+            return;
+        }
+
+        if (null == oMarkNode) {
+            // 编辑器里没放 QueMenMark 节点时, 动态创建一个
+            oMarkNode = new cc.Node("QueMenMark");
+            const oLabel = oMarkNode.addComponent(cc.Label);
+            oLabel.fontSize = 28;
+            oLabel.lineHeight = 30;
+            oMarkNode.color = cc.color(255, 80, 80);
+            // 默认放在信息区右下角, 位置不合适就改这里, 或者在编辑器里手动放 QueMenMark 节点
+            oMarkNode.setPosition(
+                oPlayerInfoAreaNode.width / 2 - 30,
+                -oPlayerInfoAreaNode.height / 2 + 20
+            );
+            oPlayerInfoAreaNode.addChild(oMarkNode);
+        }
+
+        oMarkNode.getComponent(cc.Label).string = strText;
+        oMarkNode.active = true;
+    }
+
+    /**
+     * 隐藏所有玩家的缺门标记, 并清空缺门数据
+     */
+    clearAllQueMen(): void {
+        for (let nSeatIndex = 0; nSeatIndex < 4; nSeatIndex++) {
+            const oMarkNode = cc.find(`Seat_${nSeatIndex}_/PlayerInfoArea/QueMenMark`, this.node);
+
+            if (null != oMarkNode) {
+                oMarkNode.active = false;
+            }
+        }
+
+        for (const strUserId of Object.keys(this._oPlayerDataMap)) {
+            const oPlayerData = this._oPlayerDataMap[Number(strUserId)];
+
+            if (null != oPlayerData) {
+                oPlayerData.queMen = 0;
+            }
         }
     }
 
@@ -371,76 +441,6 @@ export default class MahjongTableComp extends cc.Component {
     }
 
     /**
-     * 倒计时结束时, 替自己自动操作:
-     * 碰杠胡提示还开着 -> 发 "过"; 否则随机出一张牌
-     * 
-     * @param bAfterGuo 是否是 "过" 之后的二次调用
-     */
-    randomChuPai(bAfterGuo: boolean = false): void {
-        const oMsgCodeDef = mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef;
-
-        // 1. 碰杠胡提示还开着, 先 "过"
-        const oOpArea = cc.find("Canvas/InteractionArea/ChiPengGangHuOpArea");
-        if (!bAfterGuo && null != oOpArea && oOpArea.active) {
-            cc.log("倒计时结束, 自动选择 [过]");
-            oOpArea.active = false;
-            MsgBus.getInstance().sendMsg(
-                oMsgCodeDef._MahjongGuoCmd,
-                mod_MJ_sichuan_Protocol.msg.MahjongGuoCmd.create({})
-            );
-            // 自摸后提示 "过" 完, 还得继续出牌, 稍等一下再试
-            this.scheduleOnce(() => this.randomChuPai(true), 0.5);
-            return;
-        }
-
-        const oGroup = cc.find("Seat_0_/MahjongInHandArea", this.node)
-            .getComponentInChildren(MahjongInHandGroupComp);
-
-        // 2. 不是我的出牌时机 / 已经出过了 / 没有摸牌, 都不处理
-        if (null == oGroup ||
-            !oGroup._bCanInteractive ||
-            oGroup._bChuPaiAnimFinished ||
-            null == oGroup._nMahjongMoPai ||
-            oGroup._nMahjongMoPai <= 0) {
-            return;
-        }
-
-        // 3. 候选牌 = 手牌 + 摸牌
-        // doMahjongChuPai 用 delete 删牌, 数组里可能有空洞, 要过滤
-        let oPool: Array<number> = (oGroup._oMahjongInHandArray || [])
-            .filter(nT => null != nT && nT > 0 && nT != MahjongTileDef.MASK_VAL);
-
-        if (oGroup._nMahjongMoPai != MahjongTileDef.MASK_VAL) {
-            oPool.push(oGroup._nMahjongMoPai);
-        }
-
-        if (oPool.length <= 0) {
-            return;
-        }
-
-        // 4. 定缺: 手里还有缺门牌, 就必须先打缺门
-        const nQueSuit = this._oQueMenSuitMap[UserData.getMyData().getUserId()];
-
-        if (null != nQueSuit) {
-            const oQuePool = oPool.filter(nT => MahjongTileDef.getSuit(nT) == nQueSuit);
-
-            if (oQuePool.length > 0) {
-                oPool = oQuePool;
-            }
-        }
-
-        // 5. 随机选一张, 直接发出牌命令,
-        // 动画由服务器返回的 MahjongChuPaiResult 触发
-        const nChuPai = oPool[Math.floor(Math.random() * oPool.length)];
-        cc.log(`倒计时结束, 自动出牌: ${nChuPai}`);
-
-        MsgBus.getInstance().sendMsg(
-            oMsgCodeDef._MahjongChuPaiCmd,
-            mod_MJ_sichuan_Protocol.msg.MahjongChuPaiCmd.create({ t: nChuPai })
-        );
-    }
-
-    /**
      * 麻将牌点击事件, 事件流:
      * MahjongTileOpComp --> MahjongInHandGroupComp --> MahjongTableComp ( 当前类 )
      * 
@@ -489,6 +489,9 @@ export default class MahjongTableComp extends cc.Component {
 
         // 取消庄家标志
         this.putZhuangJiaFlag(-1);
+
+        // 隐藏缺门标记
+        this.clearAllQueMen();
 
         // 隐藏坠子
         // @see __updatePendant

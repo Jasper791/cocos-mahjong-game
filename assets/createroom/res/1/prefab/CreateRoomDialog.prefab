@@ -34570,7 +34570,7 @@
     },
     "_enabled": true,
     "_nKey": 1003,
-    "_nVal": 4,
+    "_nVal": 3,
     "_strDescription": "玩家数量——4人",
     "_id": ""
   },
@@ -35092,8 +35092,8 @@
     },
     "_enabled": true,
     "_nKey": 1003,
-    "_nVal": 4,
-    "_strDescription": "玩家数量——4人",
+    "_nVal": 2,
+    "_strDescription": "玩家数量——2人",
     "_id": ""
   },
   {

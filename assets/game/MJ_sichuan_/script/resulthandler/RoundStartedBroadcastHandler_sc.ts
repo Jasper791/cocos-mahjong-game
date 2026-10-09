@@ -39,6 +39,10 @@ export default class RoundStartedBroadcastHandler {
         if (null != oScene) {
             oScene.putCurrRoundIndex(oBroadcast.currRoundIndex)
                 .hideInvite();
+
+            // 新一局开始, 清掉上一局的缺门数据和头像上的缺门标记
+            // XXX 注意: 这里不要隐藏定缺界面, 定缺界面完全由 3111 ( OpeningPhaseBroadcast ) 的 phase 驱动
+            oScene.clearQueMen();
         }
     }
 }

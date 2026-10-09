@@ -8,6 +8,7 @@ import GlobalDef from "../../../comm/script/GlobalDef";
 import ModConfig from "./ModConfig.ver_MJ_sichuan_";
 import MsgBus from "../../../comm/script/MsgBus";
 import MsgRecognizer from "../../../comm/script/MsgRecognizer";
+import MahjongTableComp from "./table/MahjongTableComp_sc";
 import PlayerInfoDialogComp from "./subview/PlayerInfoDialogComp_sc";
 import RoomInfoDialogComp from "./subview/RoomInfoDialogComp_sc";
 import RuleSetting from "./RuleSetting_sc";
@@ -76,6 +77,26 @@ export default class MJ_sichuan_Scene extends cc.Component {
      * 当前玩家数量
      */
     _nCurrPlayerCount: number = 0;
+
+    /**
+     * 我是否已提交定缺
+     */
+    private _bDingQueSubmitted: boolean = false;
+
+    /**
+     * 定缺倒计时剩余秒数
+     */
+    private _nDingQueLeft: number = 0;
+
+    /**
+     * 本次定缺对应的局序号, 取自 3111, 提交 3110 时原样带回
+     */
+    private _nDingQueRoundIndex: number = -1;
+
+    /**
+     * 各玩家缺门花色, userId -> queMen, 0 或缺省 = 还没定缺
+     */
+    private _oQueMenMap: { [nUserId: number]: number } = {};
 
     /**
      * onLoad
@@ -152,6 +173,8 @@ export default class MJ_sichuan_Scene extends cc.Component {
         __onMsgHandler(this);
         // 注册 UI 事件
         __regUIEvent(this, oRuleSetting);
+        // 初始化定缺界面按钮
+        this.initDingQueArea();
 
         // 同步房间数据 - 使用协议消息码（历史版本方式）
         MsgBus.getInstance().sendMsg(
@@ -389,7 +412,10 @@ export default class MJ_sichuan_Scene extends cc.Component {
      * 显示换三张选择界面
      */
     showHuanSanZhangHint(): MJ_sichuan_Scene {
-        cc.find("Canvas/InteractionArea/HuanSanZhangArea").active = true;
+        const oNode = cc.find("Canvas/InteractionArea/HuanSanZhangArea");
+        if (null != oNode) {
+            oNode.active = true;
+        }
         return this;
     }
 
@@ -397,8 +423,228 @@ export default class MJ_sichuan_Scene extends cc.Component {
      * 隐藏换三张选择界面
      */
     hideHuanSanZhangHint(): MJ_sichuan_Scene {
-        cc.find("Canvas/InteractionArea/HuanSanZhangArea").active = false;
+        const oNode = cc.find("Canvas/InteractionArea/HuanSanZhangArea");
+        if (null != oNode) {
+            oNode.active = false;
+        }
         return this;
+    }
+
+    /**
+     * 初始化定缺按钮事件
+     */
+    private initDingQueArea(): void {
+        const oRoot = cc.find("Canvas/InteractionArea/DingQueArea");
+
+        if (null == oRoot) {
+            cc.warn("[MJ_sichuan_Scene] DingQueArea 节点不存在");
+            return;
+        }
+
+        // 按钮名 -> 定缺花色: 1 = 万, 2 = 条, 3 = 饼 ( 筒 )
+        const oBtnArray: Array<[string, number]> = [
+            ["Button_Wan_", 1],
+            ["Button_Tiao_", 2],
+            ["Button_Tong_", 3],
+        ];
+
+        for (const [strName, nSuit] of oBtnArray) {
+            const oBtn = cc.find(strName, oRoot);
+
+            if (null == oBtn) {
+                cc.warn(`[MJ_sichuan_Scene] 未找到定缺按钮 ${strName}`);
+                continue;
+            }
+
+            oBtn.on("click", () => { this.submitDingQue(nSuit); }, this);
+        }
+    }
+
+    /**
+     * 显示定缺界面 ( 3111, phase = 2 )
+     *
+     * @param nRemainTime 剩余时间, 单位 = 秒
+     * @param nRoundIndex 局序号
+     * @param bMeSubmitted 我是否已经提交过 ( 断线重连时可能为 true )
+     */
+    showDingQueHint(nRemainTime: number, nRoundIndex: number, bMeSubmitted: boolean): MJ_sichuan_Scene {
+        const oRoot = cc.find("Canvas/InteractionArea/DingQueArea");
+
+        if (null == oRoot) {
+            cc.warn("[MJ_sichuan_Scene] DingQueArea 节点不存在");
+            return this;
+        }
+
+        this._nDingQueRoundIndex = nRoundIndex;
+        this._bDingQueSubmitted = !!bMeSubmitted;
+        oRoot.active = true;
+
+        this.setDingQueBtnInteractable(!bMeSubmitted);
+        this.setDingQueTip(bMeSubmitted ? "已选择, 等待其他玩家" : "定缺中");
+
+        // 倒计时
+        this.unschedule(this.__dingQueTick);
+        this._nDingQueLeft = nRemainTime > 0 ? nRemainTime : 0;
+        this.__refreshDingQueCountdown();
+
+        if (this._nDingQueLeft > 0) {
+            this.schedule(this.__dingQueTick, 1);
+        }
+
+        return this;
+    }
+
+    /**
+     * 隐藏定缺界面
+     */
+    hideDingQueHint(): MJ_sichuan_Scene {
+        this.unschedule(this.__dingQueTick);
+        this._bDingQueSubmitted = false;
+
+        const oRoot = cc.find("Canvas/InteractionArea/DingQueArea");
+
+        if (null != oRoot) {
+            oRoot.active = false;
+        }
+
+        return this;
+    }
+
+    /**
+     * 提交定缺 ( 发送 3110 )
+     *
+     * @param nSuit 1 = 万, 2 = 条, 3 = 饼 ( 筒 )
+     */
+    private submitDingQue(nSuit: number): void {
+        if (this._bDingQueSubmitted) {
+            return;
+        }
+
+        this._bDingQueSubmitted = true;
+
+        MsgBus.getInstance().sendMsg(
+            mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._DingQueCmd,
+            mod_MJ_sichuan_Protocol.msg.DingQueCmd.create({
+                suit: nSuit,
+                roundIndex: this._nDingQueRoundIndex,
+            })
+        );
+
+        // 提交后锁定按钮, 等待其他玩家
+        this.setDingQueBtnInteractable(false);
+        this.setDingQueTip("已选择, 等待其他玩家");
+    }
+
+    /**
+     * 设置定缺按钮是否可点击
+     */
+    private setDingQueBtnInteractable(bInteractable: boolean): void {
+        const oRoot = cc.find("Canvas/InteractionArea/DingQueArea");
+
+        if (null == oRoot) {
+            return;
+        }
+
+        for (const strName of ["Button_Wan_", "Button_Tiao_", "Button_Tong_"]) {
+            const oBtn = cc.find(strName, oRoot);
+            const oBtnComp = null != oBtn ? oBtn.getComponent(cc.Button) : null;
+
+            if (null != oBtnComp) {
+                oBtnComp.interactable = bInteractable;
+            }
+        }
+    }
+
+    /**
+     * 设置定缺提示文字
+     */
+    private setDingQueTip(strText: string): void {
+        const oNode = cc.find("Canvas/InteractionArea/DingQueArea/Label_Tip_");
+        const oComp = null != oNode ? oNode.getComponent(cc.Label) : null;
+
+        if (null != oComp) {
+            oComp.string = strText;
+        }
+    }
+
+    /**
+     * 定缺倒计时, 每秒一次
+     */
+    private __dingQueTick = (): void => {
+        this._nDingQueLeft--;
+        this.__refreshDingQueCountdown();
+
+        if (this._nDingQueLeft <= 0) {
+            this.unschedule(this.__dingQueTick);
+        }
+    };
+
+    /**
+     * 刷新定缺倒计时显示
+     */
+    private __refreshDingQueCountdown(): void {
+        const oNode = cc.find("Canvas/InteractionArea/DingQueArea/Label_Countdown_");
+        const oComp = null != oNode ? oNode.getComponent(cc.Label) : null;
+
+        if (null != oComp) {
+            oComp.string = String(Math.max(0, this._nDingQueLeft));
+        }
+    }
+
+    /**
+     * 设置某个玩家的缺门花色
+     *
+     * @param nUserId 用户 Id
+     * @param nQueMen 缺门编号
+     */
+    putQueMen(nUserId: number, nQueMen: number): MJ_sichuan_Scene {
+        this._oQueMenMap[nUserId] = nQueMen;
+        this.renewQueMenDisplay(nUserId);
+        return this;
+    }
+
+    /**
+     * 获取某个玩家的缺门花色
+     *
+     * @param nUserId 用户 Id
+     * @return 缺门编号, 0 = 未定缺
+     */
+    getQueMen(nUserId: number): number {
+        return this._oQueMenMap[nUserId] || 0;
+    }
+
+    /**
+     * 清空缺门数据和头像上的缺门标记, 新一局开始时调用
+     */
+    clearQueMen(): MJ_sichuan_Scene {
+        this._oQueMenMap = {};
+
+        const oTableComp = this.getTableComp();
+
+        if (null != oTableComp) {
+            oTableComp.clearAllQueMen();
+        }
+
+        return this;
+    }
+
+    /**
+     * 刷新某个玩家的缺门显示
+     */
+    private renewQueMenDisplay(nUserId: number): void {
+        const oTableComp = this.getTableComp();
+
+        if (null != oTableComp) {
+            oTableComp.setPlayerQueMen(nUserId, this.getQueMen(nUserId));
+        }
+    }
+
+    /**
+     * 获取牌桌组件
+     */
+    private getTableComp(): MahjongTableComp {
+        const oTableArea = cc.find("Canvas/MahjongTableArea");
+        return null != oTableArea ? oTableArea.getComponentInChildren(MahjongTableComp) : null;
     }
 
     /**

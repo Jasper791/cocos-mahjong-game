@@ -194,7 +194,7 @@ function __regUIEvent(SELF: CreateRoomDialogComp): void {
     if (null != oNode) {
         oNode.on(cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
             let oRuleItemArray = __collectRuleItemArray(SELF);
-
+            
             SELF.onCreateRoom(
                 SELF._nCurrGameType0, 
                 SELF._nCurrGameType1, 

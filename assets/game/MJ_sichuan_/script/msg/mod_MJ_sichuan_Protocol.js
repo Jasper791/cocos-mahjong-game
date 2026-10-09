@@ -84,6 +84,8 @@ $root.msg = (function() {
      * @property {number} _GangFengYuResultBroadcast=3107 _GangFengYuResultBroadcast value
      * @property {number} _MultiHuBroadcast=3108 _MultiHuBroadcast value
      * @property {number} _PlayerOnlineStatusBroadcast=3109 _PlayerOnlineStatusBroadcast value
+     * @property {number} _DingQueCmd=3110 _DingQueCmd value
+     * @property {number} _OpeningPhaseBroadcast=3111 _OpeningPhaseBroadcast value
      */
     msg.MJ_sichuan_MsgCodeDef = (function() {
         var valuesById = {}, values = Object.create(valuesById);
@@ -149,6 +151,8 @@ $root.msg = (function() {
         values[valuesById[3107] = "_GangFengYuResultBroadcast"] = 3107;
         values[valuesById[3108] = "_MultiHuBroadcast"] = 3108;
         values[valuesById[3109] = "_PlayerOnlineStatusBroadcast"] = 3109;
+        values[valuesById[3110] = "_DingQueCmd"] = 3110;
+        values[valuesById[3111] = "_OpeningPhaseBroadcast"] = 3111;
         return values;
     })();
 
@@ -16877,6 +16881,381 @@ $root.msg = (function() {
         };
 
         return PlayerOnlineStatusBroadcast;
+    })();
+
+    msg.DingQueCmd = (function() {
+
+        /**
+         * Properties of a DingQueCmd.
+         * @memberof msg
+         * @interface IDingQueCmd
+         * @property {number|null} [suit] DingQueCmd suit
+         * @property {number|null} [roundIndex] DingQueCmd roundIndex
+         */
+
+        /**
+         * Constructs a new DingQueCmd.
+         * @memberof msg
+         * @classdesc Represents a DingQueCmd.
+         * @implements IDingQueCmd
+         * @constructor
+         * @param {msg.IDingQueCmd=} [properties] Properties to set
+         */
+        function DingQueCmd(properties) {
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * DingQueCmd suit.
+         * @member {number} suit
+         * @memberof msg.DingQueCmd
+         * @instance
+         */
+        DingQueCmd.prototype.suit = 0;
+
+        /**
+         * DingQueCmd roundIndex.
+         * @member {number} roundIndex
+         * @memberof msg.DingQueCmd
+         * @instance
+         */
+        DingQueCmd.prototype.roundIndex = 0;
+
+        DingQueCmd.create = function create(properties) {
+            return new DingQueCmd(properties);
+        };
+
+        DingQueCmd.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.suit != null && message.hasOwnProperty("suit"))
+                writer.uint32(/* id 1, wireType 0 =*/8).sint32(message.suit);
+            if (message.roundIndex != null && message.hasOwnProperty("roundIndex"))
+                writer.uint32(/* id 2, wireType 0 =*/16).sint32(message.roundIndex);
+            return writer;
+        };
+
+        DingQueCmd.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        DingQueCmd.decode = function decode(reader, length) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.msg.DingQueCmd();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                switch (tag >>> 3) {
+                case 1:
+                    message.suit = reader.sint32();
+                    break;
+                case 2:
+                    message.roundIndex = reader.sint32();
+                    break;
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        DingQueCmd.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        DingQueCmd.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.suit != null && message.hasOwnProperty("suit"))
+                if (!$util.isInteger(message.suit))
+                    return "suit: integer expected";
+            if (message.roundIndex != null && message.hasOwnProperty("roundIndex"))
+                if (!$util.isInteger(message.roundIndex))
+                    return "roundIndex: integer expected";
+            return null;
+        };
+
+        DingQueCmd.fromObject = function fromObject(object) {
+            if (object instanceof $root.msg.DingQueCmd)
+                return object;
+            var message = new $root.msg.DingQueCmd();
+            if (object.suit != null)
+                message.suit = object.suit | 0;
+            if (object.roundIndex != null)
+                message.roundIndex = object.roundIndex | 0;
+            return message;
+        };
+
+        DingQueCmd.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.defaults) {
+                object.suit = 0;
+                object.roundIndex = 0;
+            }
+            if (message.suit != null && message.hasOwnProperty("suit"))
+                object.suit = message.suit;
+            if (message.roundIndex != null && message.hasOwnProperty("roundIndex"))
+                object.roundIndex = message.roundIndex;
+            return object;
+        };
+
+        DingQueCmd.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        return DingQueCmd;
+    })();
+
+    msg.OpeningPhaseBroadcast = (function() {
+
+        /**
+         * Properties of a OpeningPhaseBroadcast.
+         * @memberof msg
+         * @interface IOpeningPhaseBroadcast
+         * @property {number|null} [phase] OpeningPhaseBroadcast phase
+         * @property {number|null} [remainTime] OpeningPhaseBroadcast remainTime
+         * @property {number|null} [dice] OpeningPhaseBroadcast dice
+         * @property {number|null} [direction] OpeningPhaseBroadcast direction
+         * @property {Array.<number>|null} [selectedUserId] OpeningPhaseBroadcast selectedUserId
+         * @property {number|null} [roundIndex] OpeningPhaseBroadcast roundIndex
+         */
+
+        /**
+         * Constructs a new OpeningPhaseBroadcast.
+         * @memberof msg
+         * @classdesc Represents a OpeningPhaseBroadcast.
+         * @implements IOpeningPhaseBroadcast
+         * @constructor
+         * @param {msg.IOpeningPhaseBroadcast=} [properties] Properties to set
+         */
+        function OpeningPhaseBroadcast(properties) {
+            this.selectedUserId = [];
+            if (properties)
+                for (var keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null)
+                        this[keys[i]] = properties[keys[i]];
+        }
+
+        /**
+         * OpeningPhaseBroadcast phase.
+         * @member {number} phase
+         * @memberof msg.OpeningPhaseBroadcast
+         * @instance
+         */
+        OpeningPhaseBroadcast.prototype.phase = 0;
+
+        /**
+         * OpeningPhaseBroadcast remainTime.
+         * @member {number} remainTime
+         * @memberof msg.OpeningPhaseBroadcast
+         * @instance
+         */
+        OpeningPhaseBroadcast.prototype.remainTime = 0;
+
+        /**
+         * OpeningPhaseBroadcast dice.
+         * @member {number} dice
+         * @memberof msg.OpeningPhaseBroadcast
+         * @instance
+         */
+        OpeningPhaseBroadcast.prototype.dice = 0;
+
+        /**
+         * OpeningPhaseBroadcast direction.
+         * @member {number} direction
+         * @memberof msg.OpeningPhaseBroadcast
+         * @instance
+         */
+        OpeningPhaseBroadcast.prototype.direction = 0;
+
+        /**
+         * OpeningPhaseBroadcast selectedUserId.
+         * @member {Array.<number>} selectedUserId
+         * @memberof msg.OpeningPhaseBroadcast
+         * @instance
+         */
+        OpeningPhaseBroadcast.prototype.selectedUserId = $util.emptyArray;
+
+        /**
+         * OpeningPhaseBroadcast roundIndex.
+         * @member {number} roundIndex
+         * @memberof msg.OpeningPhaseBroadcast
+         * @instance
+         */
+        OpeningPhaseBroadcast.prototype.roundIndex = 0;
+
+        OpeningPhaseBroadcast.create = function create(properties) {
+            return new OpeningPhaseBroadcast(properties);
+        };
+
+        OpeningPhaseBroadcast.encode = function encode(message, writer) {
+            if (!writer)
+                writer = $Writer.create();
+            if (message.phase != null && message.hasOwnProperty("phase"))
+                writer.uint32(/* id 1, wireType 0 =*/8).sint32(message.phase);
+            if (message.remainTime != null && message.hasOwnProperty("remainTime"))
+                writer.uint32(/* id 2, wireType 0 =*/16).sint32(message.remainTime);
+            if (message.dice != null && message.hasOwnProperty("dice"))
+                writer.uint32(/* id 3, wireType 0 =*/24).sint32(message.dice);
+            if (message.direction != null && message.hasOwnProperty("direction"))
+                writer.uint32(/* id 4, wireType 0 =*/32).sint32(message.direction);
+            if (message.selectedUserId != null && message.selectedUserId.length) {
+                writer.uint32(/* id 5, wireType 2 =*/42).fork();
+                for (var i = 0; i < message.selectedUserId.length; ++i)
+                    writer.sint32(message.selectedUserId[i]);
+                writer.ldelim();
+            }
+            if (message.roundIndex != null && message.hasOwnProperty("roundIndex"))
+                writer.uint32(/* id 6, wireType 0 =*/48).sint32(message.roundIndex);
+            return writer;
+        };
+
+        OpeningPhaseBroadcast.encodeDelimited = function encodeDelimited(message, writer) {
+            return this.encode(message, writer).ldelim();
+        };
+
+        OpeningPhaseBroadcast.decode = function decode(reader, length) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            var end = length === undefined ? reader.len : reader.pos + length, message = new $root.msg.OpeningPhaseBroadcast();
+            while (reader.pos < end) {
+                var tag = reader.uint32();
+                switch (tag >>> 3) {
+                case 1:
+                    message.phase = reader.sint32();
+                    break;
+                case 2:
+                    message.remainTime = reader.sint32();
+                    break;
+                case 3:
+                    message.dice = reader.sint32();
+                    break;
+                case 4:
+                    message.direction = reader.sint32();
+                    break;
+                case 5:
+                    if (!(message.selectedUserId && message.selectedUserId.length))
+                        message.selectedUserId = [];
+                    if ((tag & 7) === 2) {
+                        var end2 = reader.uint32() + reader.pos;
+                        while (reader.pos < end2)
+                            message.selectedUserId.push(reader.sint32());
+                    } else
+                        message.selectedUserId.push(reader.sint32());
+                    break;
+                case 6:
+                    message.roundIndex = reader.sint32();
+                    break;
+                default:
+                    reader.skipType(tag & 7);
+                    break;
+                }
+            }
+            return message;
+        };
+
+        OpeningPhaseBroadcast.decodeDelimited = function decodeDelimited(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        OpeningPhaseBroadcast.verify = function verify(message) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (message.phase != null && message.hasOwnProperty("phase"))
+                if (!$util.isInteger(message.phase))
+                    return "phase: integer expected";
+            if (message.remainTime != null && message.hasOwnProperty("remainTime"))
+                if (!$util.isInteger(message.remainTime))
+                    return "remainTime: integer expected";
+            if (message.dice != null && message.hasOwnProperty("dice"))
+                if (!$util.isInteger(message.dice))
+                    return "dice: integer expected";
+            if (message.direction != null && message.hasOwnProperty("direction"))
+                if (!$util.isInteger(message.direction))
+                    return "direction: integer expected";
+            if (message.selectedUserId != null && message.hasOwnProperty("selectedUserId")) {
+                if (!Array.isArray(message.selectedUserId))
+                    return "selectedUserId: array expected";
+                for (var i = 0; i < message.selectedUserId.length; ++i)
+                    if (!$util.isInteger(message.selectedUserId[i]))
+                        return "selectedUserId: integer[] expected";
+            }
+            if (message.roundIndex != null && message.hasOwnProperty("roundIndex"))
+                if (!$util.isInteger(message.roundIndex))
+                    return "roundIndex: integer expected";
+            return null;
+        };
+
+        OpeningPhaseBroadcast.fromObject = function fromObject(object) {
+            if (object instanceof $root.msg.OpeningPhaseBroadcast)
+                return object;
+            var message = new $root.msg.OpeningPhaseBroadcast();
+            if (object.phase != null)
+                message.phase = object.phase | 0;
+            if (object.remainTime != null)
+                message.remainTime = object.remainTime | 0;
+            if (object.dice != null)
+                message.dice = object.dice | 0;
+            if (object.direction != null)
+                message.direction = object.direction | 0;
+            if (object.selectedUserId) {
+                if (!Array.isArray(object.selectedUserId))
+                    throw TypeError(".msg.OpeningPhaseBroadcast.selectedUserId: array expected");
+                message.selectedUserId = [];
+                for (var i = 0; i < object.selectedUserId.length; ++i)
+                    message.selectedUserId[i] = object.selectedUserId[i] | 0;
+            }
+            if (object.roundIndex != null)
+                message.roundIndex = object.roundIndex | 0;
+            return message;
+        };
+
+        OpeningPhaseBroadcast.toObject = function toObject(message, options) {
+            if (!options)
+                options = {};
+            var object = {};
+            if (options.arrays || options.defaults)
+                object.selectedUserId = [];
+            if (options.defaults) {
+                object.phase = 0;
+                object.remainTime = 0;
+                object.dice = 0;
+                object.direction = 0;
+                object.roundIndex = 0;
+            }
+            if (message.phase != null && message.hasOwnProperty("phase"))
+                object.phase = message.phase;
+            if (message.remainTime != null && message.hasOwnProperty("remainTime"))
+                object.remainTime = message.remainTime;
+            if (message.dice != null && message.hasOwnProperty("dice"))
+                object.dice = message.dice;
+            if (message.direction != null && message.hasOwnProperty("direction"))
+                object.direction = message.direction;
+            if (message.selectedUserId && message.selectedUserId.length) {
+                object.selectedUserId = [];
+                for (var j = 0; j < message.selectedUserId.length; ++j)
+                    object.selectedUserId[j] = message.selectedUserId[j];
+            }
+            if (message.roundIndex != null && message.hasOwnProperty("roundIndex"))
+                object.roundIndex = message.roundIndex;
+            return object;
+        };
+
+        OpeningPhaseBroadcast.prototype.toJSON = function toJSON() {
+            return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        return OpeningPhaseBroadcast;
     })();
 
     return msg;

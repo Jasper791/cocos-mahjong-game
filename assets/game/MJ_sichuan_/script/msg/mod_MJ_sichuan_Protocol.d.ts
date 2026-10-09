@@ -65,7 +65,9 @@ export namespace msg {
         _HuaZhuResultBroadcast = 3106,
         _GangFengYuResultBroadcast = 3107,
         _MultiHuBroadcast = 3108,
-        _PlayerOnlineStatusBroadcast = 3109
+        _PlayerOnlineStatusBroadcast = 3109,
+        _DingQueCmd = 3110,
+        _OpeningPhaseBroadcast = 3111
     }
 
     /** Properties of a KeyAndVal. */
@@ -7297,4 +7299,100 @@ export namespace msg {
          */
         public toJSON(): { [k: string]: any };
     }
+    /** Properties of a DingQueCmd. */
+    interface IDingQueCmd {
+
+        /** DingQueCmd suit */
+        suit?: (number|null);
+
+        /** DingQueCmd roundIndex */
+        roundIndex?: (number|null);
+    }
+
+    /** Represents a DingQueCmd. */
+    class DingQueCmd implements IDingQueCmd {
+
+        /**
+         * Constructs a new DingQueCmd.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: msg.IDingQueCmd);
+
+        /** DingQueCmd suit. */
+        public suit: number;
+
+        /** DingQueCmd roundIndex. */
+        public roundIndex: number;
+
+        public static create(properties?: msg.IDingQueCmd): msg.DingQueCmd;
+        public static encode(message: msg.IDingQueCmd, writer?: $protobuf.Writer): $protobuf.Writer;
+        public static encodeDelimited(message: msg.IDingQueCmd, writer?: $protobuf.Writer): $protobuf.Writer;
+        public static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): msg.DingQueCmd;
+        public static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): msg.DingQueCmd;
+        public static verify(message: { [k: string]: any }): (string|null);
+        public static fromObject(object: { [k: string]: any }): msg.DingQueCmd;
+        public static toObject(message: msg.DingQueCmd, options?: $protobuf.IConversionOptions): { [k: string]: any };
+        public toJSON(): { [k: string]: any };
+    }
+
+    /** Properties of a OpeningPhaseBroadcast. */
+    interface IOpeningPhaseBroadcast {
+
+        /** OpeningPhaseBroadcast phase */
+        phase?: (number|null);
+
+        /** OpeningPhaseBroadcast remainTime */
+        remainTime?: (number|null);
+
+        /** OpeningPhaseBroadcast dice */
+        dice?: (number|null);
+
+        /** OpeningPhaseBroadcast direction */
+        direction?: (number|null);
+
+        /** OpeningPhaseBroadcast selectedUserId */
+        selectedUserId?: (number[]|null);
+
+        /** OpeningPhaseBroadcast roundIndex */
+        roundIndex?: (number|null);
+    }
+
+    /** Represents a OpeningPhaseBroadcast. */
+    class OpeningPhaseBroadcast implements IOpeningPhaseBroadcast {
+
+        /**
+         * Constructs a new OpeningPhaseBroadcast.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: msg.IOpeningPhaseBroadcast);
+
+        /** OpeningPhaseBroadcast phase. */
+        public phase: number;
+
+        /** OpeningPhaseBroadcast remainTime. */
+        public remainTime: number;
+
+        /** OpeningPhaseBroadcast dice. */
+        public dice: number;
+
+        /** OpeningPhaseBroadcast direction. */
+        public direction: number;
+
+        /** OpeningPhaseBroadcast selectedUserId. */
+        public selectedUserId: number[];
+
+        /** OpeningPhaseBroadcast roundIndex. */
+        public roundIndex: number;
+
+        public static create(properties?: msg.IOpeningPhaseBroadcast): msg.OpeningPhaseBroadcast;
+        public static encode(message: msg.IOpeningPhaseBroadcast, writer?: $protobuf.Writer): $protobuf.Writer;
+        public static encodeDelimited(message: msg.IOpeningPhaseBroadcast, writer?: $protobuf.Writer): $protobuf.Writer;
+        public static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): msg.OpeningPhaseBroadcast;
+        public static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): msg.OpeningPhaseBroadcast;
+        public static verify(message: { [k: string]: any }): (string|null);
+        public static fromObject(object: { [k: string]: any }): msg.OpeningPhaseBroadcast;
+        public static toObject(message: msg.OpeningPhaseBroadcast, options?: $protobuf.IConversionOptions): { [k: string]: any };
+        public toJSON(): { [k: string]: any };
+    }
+
 }

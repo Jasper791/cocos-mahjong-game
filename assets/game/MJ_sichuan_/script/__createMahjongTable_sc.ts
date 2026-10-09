@@ -93,6 +93,11 @@ export function __createMahjongTable(SELF: MJ_sichuan_Scene, nMaxPlayer: number,
             oTableComp.putZhuangJiaFlag(oPlayer.userId);
         }
 
+        // 恢复缺门显示 ( 进房 / 断线重连时, Player.queMen 已带有已选花色 )
+        if (oPlayer.queMen) {
+            SELF.putQueMen(oPlayer.userId, oPlayer.queMen);
+        }
+
         if (oPlayer.userId == UserData.getMyData().getUserId()) {
             // 如果是自己, 
             // 就可以操作麻将牌
@@ -239,6 +244,12 @@ function __onAMahjongTileClick(SELF: MJ_sichuan_Scene, oTableComp: MahjongTableC
     }
 
     if (oCurrOpComp.getState() == 3) {
+        // 定缺之后, 手里还有缺门花色的牌时, 只能先打缺门牌
+        if (!__canChuPaiByQueMen(SELF, oTableComp, oCurrOpComp.getVal())) {
+            cc.log("手里还有缺门牌, 请先打缺门牌");
+            return;
+        }
+
         MsgBus.getInstance().sendMsg(
             mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongChuPaiCmd,
             mod_MJ_sichuan_Protocol.msg.MahjongChuPaiCmd.create({
@@ -330,4 +341,35 @@ function __hintMahjongCanHu(SELF: MJ_sichuan_Scene, oTableComp: MahjongTableComp
     }
 
     oHintAreaNode.active = true;
+}
+
+/**
+ * 检查是否允许打出这张牌:
+ * 定缺之后, 手里还有缺门花色的牌时, 只能打缺门牌
+ * 
+ * @param SELF this 指针
+ * @param oTableComp 麻将牌桌组件
+ * @param nChuPaiVal 准备打出的麻将牌数值
+ * @return true = 允许, false = 不允许
+ */
+function __canChuPaiByQueMen(SELF: MJ_sichuan_Scene, oTableComp: MahjongTableComp, nChuPaiVal: number): boolean {
+    const nMyUserId = UserData.getMyData().getUserId();
+    const nQueSuit = MahjongTileDef.queMenToSuit(SELF.getQueMen(nMyUserId));
+
+    // 还没定缺, 或者缺门无法识别, 不拦截
+    if (-1 == nQueSuit) {
+        return true;
+    }
+
+    // 打的就是缺门牌
+    if (MahjongTileDef.getSuit(nChuPaiVal) == nQueSuit) {
+        return true;
+    }
+
+    // 打的不是缺门牌, 检查手里是否还有缺门牌
+    const oInHand = oTableComp.getMahjongInHand(nMyUserId) || [];
+    const nMoPai = oTableComp.getMahjongMoPai(nMyUserId);
+    const oAll = nMoPai > 0 ? [...oInHand, nMoPai] : oInHand;
+
+    return !oAll.some((nVal: number) => MahjongTileDef.getSuit(nVal) == nQueSuit);
 }

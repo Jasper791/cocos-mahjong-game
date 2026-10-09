@@ -188,6 +188,45 @@ export default class MahjongTileDef {
     }
 
     /**
+     * 把缺门编号转成麻将花色,
+     * 兼容两种取值: 1 / 2 / 3 ( 万 / 条 / 饼 ), 20 / 40 / 80 ( 本类的花色常量 )
+     * 
+     * @param nQueMen 缺门编号
+     * @return 麻将花色, 无法识别则返回 -1
+     */
+    static queMenToSuit(nQueMen: number): number {
+        switch (nQueMen) {
+            case 1: case SUIT_WAN:
+                return SUIT_WAN;
+            case 2: case SUIT_TIAO:
+                return SUIT_TIAO;
+            case 3: case SUIT_BING:
+                return SUIT_BING;
+            default:
+                return SUIT_UNKNOWN;
+        }
+    }
+
+    /**
+     * 把缺门编号转成显示文字
+     * 
+     * @param nQueMen 缺门编号
+     * @return "缺万" / "缺条" / "缺筒", 未定缺返回空字符串
+     */
+    static queMenToText(nQueMen: number): string {
+        switch (MahjongTileDef.queMenToSuit(nQueMen)) {
+            case SUIT_WAN:
+                return "缺万";
+            case SUIT_TIAO:
+                return "缺条";
+            case SUIT_BING:
+                return "缺筒";
+            default:
+                return "";
+        }
+    }
+
+    /**
      * 获取麻将牌花色
      * 
      * @param nVal 麻将牌数值

@@ -48,6 +48,7 @@ import ChaJiaoBroadcastHandler from "./ChaJiaoBroadcastHandler";
 import ChaHuaZhuBroadcastHandler from "./ChaHuaZhuBroadcastHandler";
 import GangFengYuBroadcastHandler from "./GangFengYuBroadcastHandler";
 import PlayerOnlineStatusBroadcastHandler from "./PlayerOnlineStatusBroadcastHandler.ver_MJ_sichuan_";
+import OpeningPhaseBroadcastHandler from "./OpeningPhaseBroadcastHandler.ver_MJ_sichuan_";
 //#endregion
 
 // 消息处理器字典
@@ -111,6 +112,7 @@ function __getMsgHandlerMap(): { [strKey: string]: any, } {
     oMap["ChaHuaZhuBroadcast"] = ChaHuaZhuBroadcastHandler;
     oMap["GangFengYuBroadcast"] = GangFengYuBroadcastHandler;
     oMap["PlayerOnlineStatusBroadcast"] = PlayerOnlineStatusBroadcastHandler;
+    oMap["OpeningPhaseBroadcast"] = OpeningPhaseBroadcastHandler;
 
     return oMap;
 }

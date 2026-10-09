@@ -90,6 +90,8 @@ import { mod_commProtocol } from "../../../../comm/script/msg/comm.AllMsg";
         addMsgCode("_GangFengYuResultBroadcast", 3107);
         addMsgCode("_MultiHuBroadcast", 3108);
         addMsgCode("_PlayerOnlineStatusBroadcast", 3109);
+        addMsgCode("_DingQueCmd", 3110);
+        addMsgCode("_OpeningPhaseBroadcast", 3111);
 
         mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef = values;
         console.log("[AllMsg.ver_MJ_sichuan_] 消息码定义修复完成");
