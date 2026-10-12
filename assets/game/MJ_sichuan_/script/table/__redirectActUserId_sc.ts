@@ -123,7 +123,7 @@ export function __redirectActUserId(
 
         // 倒计时归零, 轮到自己才自动操作 (出牌 / 过)
         if (0 == nRemainTime && bIsMe) {
-            SELF.randomChuPai();
+            SELF.randomChuPai(nUserId);
         }
 
         --nRemainTime;

@@ -4,6 +4,7 @@ import MahjongSeatIndexer from "./MahjongSeatIndexer_sc";
 import MahjongTileDef from "../MahjongTileDef_sc";
 import MahjongTileOpComp from "./MahjongTileOpComp_sc";
 import PlayerInfoPaneComp from "./PlayerInfoPaneComp_sc";
+import UserData from "../../../../bizdata/script/UserData";
 import { __addMahjongChiPengGangGroup } from "./__addMahjongChiPengGangGroup_sc";
 import { __addPlayer } from "./__addPlayer.ver_MJ_sichuan_";
 import { __checkChuPaiAndPlayAnim } from "./msc0.__checkChuPaiAndPlayAnim";
@@ -449,6 +450,69 @@ export default class MahjongTableComp extends cc.Component {
     onAMahjongTileClick(oMahjongTileOpNode: cc.Node): void {
         if (null == oMahjongTileOpNode) {
             return;
+        }
+    }
+
+    /**
+     * 自动出牌回调, 由场景设置, 参数 = 要打出的麻将牌
+     */
+    onAutoChuPai: (nT: number) => void = null;
+
+    /**
+     * 倒计时归零后自动出牌 ( 只会替自己出牌 )
+     * 规则: 手里还有缺门花色的牌就必须先打缺门牌,
+     * 否则优先打刚摸到的牌, 没有摸牌就打手牌的最后一张
+     * 
+     * @param nUserId 当前行动的用户 Id
+     */
+    randomChuPai(nUserId: number): void {
+        if (nUserId <= 0 ||
+            nUserId != UserData.getMyData().getUserId()) {
+            return;
+        }
+
+        const oPlayerData = this._oPlayerDataMap[nUserId];
+        const nMoPai = this.getMahjongMoPai(nUserId);
+        const oMahjongInHand = this.getMahjongInHand(nUserId) || [];
+
+        // 缺门花色, 未定缺时为 -1
+        const nQueMenSuit = (null != oPlayerData)
+            ? MahjongTileDef.queMenToSuit(oPlayerData.queMen)
+            : -1;
+
+        let nT = -1;
+
+        if (nQueMenSuit > 0) {
+            if (nMoPai > 0 && MahjongTileDef.getSuit(nMoPai) == nQueMenSuit) {
+                // 摸到的牌就是缺门牌
+                nT = nMoPai;
+            } else {
+                // 从手牌末尾往前找第一张缺门牌
+                for (let nIndex = oMahjongInHand.length - 1; nIndex >= 0; nIndex--) {
+                    if (MahjongTileDef.getSuit(oMahjongInHand[nIndex]) == nQueMenSuit) {
+                        nT = oMahjongInHand[nIndex];
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (nT <= 0) {
+            // 没有缺门牌可打, 优先打摸牌, 否则打手牌最后一张
+            if (nMoPai > 0) {
+                nT = nMoPai;
+            } else if (oMahjongInHand.length > 0) {
+                nT = oMahjongInHand[oMahjongInHand.length - 1];
+            }
+        }
+
+        if (nT <= 0) {
+            cc.warn("自动出牌失败: 没有可以打出的麻将牌");
+            return;
+        }
+
+        if ("function" == typeof(this.onAutoChuPai)) {
+            this.onAutoChuPai(nT);
         }
     }
 
