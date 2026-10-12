@@ -49,6 +49,8 @@ import ChaHuaZhuBroadcastHandler from "./ChaHuaZhuBroadcastHandler";
 import GangFengYuBroadcastHandler from "./GangFengYuBroadcastHandler";
 import PlayerOnlineStatusBroadcastHandler from "./PlayerOnlineStatusBroadcastHandler.ver_MJ_sichuan_";
 import OpeningPhaseBroadcastHandler from "./OpeningPhaseBroadcastHandler.ver_MJ_sichuan_";
+// 【新增】一炮多响 / 其他缺失消息的占位处理器
+import MultiHuBroadcastHandler from "./MultiHuBroadcastHandler";
 //#endregion
 
 // 消息处理器字典
@@ -108,11 +110,19 @@ function __getMsgHandlerMap(): { [strKey: string]: any, } {
     oMap["HuanSanZhangBroadcast"] = HuanSanZhangBroadcastHandler;
     oMap["HuanSanZhangResult"] = HuanSanZhangResultHandler;
     oMap["QueMenBroadcast"] = QueMenBroadcastHandler;
-    oMap["ChaJiaoBroadcast"] = ChaJiaoBroadcastHandler;
-    oMap["ChaHuaZhuBroadcast"] = ChaHuaZhuBroadcastHandler;
-    oMap["GangFengYuBroadcast"] = GangFengYuBroadcastHandler;
     oMap["PlayerOnlineStatusBroadcast"] = PlayerOnlineStatusBroadcastHandler;
     oMap["OpeningPhaseBroadcast"] = OpeningPhaseBroadcastHandler;
+
+    // 【修复】协议里的真实消息名与原注册名不一致, 两种名字都注册
+    oMap["ChaJiaoBroadcast"] = ChaJiaoBroadcastHandler;
+    oMap["ChaJiaoResultBroadcast"] = ChaJiaoBroadcastHandler;
+    oMap["ChaHuaZhuBroadcast"] = ChaHuaZhuBroadcastHandler;
+    oMap["HuaZhuResultBroadcast"] = ChaHuaZhuBroadcastHandler;
+    oMap["GangFengYuBroadcast"] = GangFengYuBroadcastHandler;
+    oMap["GangFengYuResultBroadcast"] = GangFengYuBroadcastHandler;
+
+    // 【新增】协议中存在、但原先没有处理器的消息
+    oMap["MultiHuBroadcast"] = MultiHuBroadcastHandler;
 
     return oMap;
 }
@@ -125,6 +135,9 @@ function __getMsgHandlerMap(): { [strKey: string]: any, } {
 export function __onMsgHandler(SELF: MJ_sichuan_Scene): void {
     // 设置消息处理函数
     MsgBus.getInstance().onMsgHandler = (strMsgClazzName, oMsgBody) => {
+        // 【诊断】打印每一条收到的消息, 定位问题后可删除
+        cc.log(`[收到消息] ${strMsgClazzName}`);
+
         if (null == strMsgClazzName || 
             null == oMsgBody) {
             return;
@@ -136,9 +149,13 @@ export function __onMsgHandler(SELF: MJ_sichuan_Scene): void {
         if (!(strMsgClazzName in oMsgHandlerMap)) {
             cc.error(`无法处理的结果, resultClazzName = ${strMsgClazzName}`);
             return;
-            
         }
 
-        oMsgHandlerMap[strMsgClazzName].handle(oMsgBody);
+        // 【修复】某个 handler 抛异常时, 不影响后续消息的处理
+        try {
+            oMsgHandlerMap[strMsgClazzName].handle(oMsgBody);
+        } catch (oErr) {
+            cc.error(`处理消息 ${strMsgClazzName} 出错: ${(oErr && (oErr as any).stack) || oErr}`);
+        }
     }
 }
