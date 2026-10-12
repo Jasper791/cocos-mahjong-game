@@ -178,7 +178,14 @@ function __showMahjongPengGang(
         return;
     }
 
-    for (let oAPengGang of oPengGangPlayer.mahjongPengGang) {
+    // 没有碰杠数据时直接返回 (刚建房 / 牌局未开始时字段可能为空)
+    const oPengGangList = oPengGangPlayer.mahjongPengGang;
+
+    if (null == oPengGangList || !Array.isArray(oPengGangList)) {
+        return;
+    }
+
+    for (let oAPengGang of oPengGangList) {
         if (null == oAPengGang) {
             continue;
         }
