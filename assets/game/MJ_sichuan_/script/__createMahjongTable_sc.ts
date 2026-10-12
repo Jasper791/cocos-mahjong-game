@@ -56,13 +56,24 @@ export function __createMahjongTable(SELF: MJ_sichuan_Scene, nMaxPlayer: number,
         oTableComp = cc.find("Canvas/MahjongTableArea").getComponentInChildren(MahjongTableComp);
     }
 
-    // 获取玩家列表
-    let oPlayerList = oSyncRoomDataResult.player;
+    if (null == oTableComp) {
+        cc.log("麻将牌桌组件为空");
+        return;
+    }
+
+    // 获取玩家列表 (刚建房时该字段可能为空, 做好保护)
+    let oPlayerList: any[] = Array.isArray(oSyncRoomDataResult.player)
+        ? oSyncRoomDataResult.player
+        : [];
+
     // 获取第一视角用户
-    let oFirstPlayer = oPlayerList.find((oPlayer: { userId: number; }) => oPlayer.userId == UserData.getMyData().getUserId());
+    let oFirstPlayer = oPlayerList.find((oPlayer: { userId: number; }) => 
+        null != oPlayer && oPlayer.userId == UserData.getMyData().getUserId());
 
     // 添加第一视角玩家
-    oTableComp.addPlayer(oFirstPlayer, true);
+    if (null != oFirstPlayer) {
+        oTableComp.addPlayer(oFirstPlayer, true);
+    }
 
     // 当选中某个玩家时
     oTableComp.onSelectedAPlayer = (oCurrPlayer) => {
@@ -82,9 +93,11 @@ export function __createMahjongTable(SELF: MJ_sichuan_Scene, nMaxPlayer: number,
         oTableComp.setPlayerOffline(oPlayer.userId, !!oPlayer.offlineFlag);
 
         // 更新玩家手牌
+        // XXX 注意: 刚建房 / 牌局未开始时 mahjongInHand 可能为空,
+        // mahjongMoPai 为 -1 表示没有摸牌
         oTableComp.updateMahjongInHand(
             oPlayer.userId,
-            oPlayer.mahjongInHand,
+            oPlayer.mahjongInHand || [],
             oPlayer.mahjongMoPai
         );
 
@@ -109,6 +122,11 @@ export function __createMahjongTable(SELF: MJ_sichuan_Scene, nMaxPlayer: number,
                 __hintMahjongCanHu(
                     SELF, oTableComp, oMahjongTileOpNode
                 );
+            };
+
+            // 倒计时归零时, 自动出牌
+            oTableComp.onAutoChuPai = (nT: number) => {
+                __autoChuPai(SELF, oTableComp, nT);
             };
         }
     }
@@ -135,7 +153,7 @@ export function __createMahjongTable(SELF: MJ_sichuan_Scene, nMaxPlayer: number,
         // 更新玩家已经打出的麻将牌
         oTableComp.updateMahjongOutput(
             oPlayer.userId,
-            oPlayer.mahjongOutput
+            oPlayer.mahjongOutput || []
         );
     }
 
@@ -269,6 +287,47 @@ function __onAMahjongTileClick(SELF: MJ_sichuan_Scene, oTableComp: MahjongTableC
     // 重制所有手中的麻将牌的状态
     oTableComp.resetAllMahjongInHandState();
     oCurrOpComp.setState(3);
+}
+
+/**
+ * 倒计时归零后的自动出牌
+ * 
+ * @param SELF this 指针
+ * @param oTableComp 麻将牌桌组件
+ * @param nT 候选的麻将牌数值 ( 由 MahjongTableComp.randomChuPai 挑选 )
+ */
+function __autoChuPai(SELF: MJ_sichuan_Scene, oTableComp: MahjongTableComp, nT: number): void {
+    if (null == SELF ||
+        null == oTableComp ||
+        nT <= 0) {
+        return;
+    }
+
+    // 以场景里缓存的缺门为准再校验一次,
+    // 如果候选牌不合规, 就改打手里的缺门牌
+    if (!__canChuPaiByQueMen(SELF, oTableComp, nT)) {
+        const nMyUserId = UserData.getMyData().getUserId();
+        const nQueSuit = MahjongTileDef.queMenToSuit(SELF.getQueMen(nMyUserId));
+        const oInHand = oTableComp.getMahjongInHand(nMyUserId) || [];
+        const nMoPai = oTableComp.getMahjongMoPai(nMyUserId);
+        const oAll = nMoPai > 0 ? [...oInHand, nMoPai] : oInHand;
+        const nQueT = oAll.find((nVal: number) => MahjongTileDef.getSuit(nVal) == nQueSuit);
+
+        if (undefined === nQueT) {
+            return;
+        }
+
+        nT = nQueT;
+    }
+
+    cc.log(`倒计时归零, 自动出牌, t = ${nT}`);
+
+    MsgBus.getInstance().sendMsg(
+        mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongChuPaiCmd,
+        mod_MJ_sichuan_Protocol.msg.MahjongChuPaiCmd.create({
+            t: nT,
+        })
+    );
 }
 
 /**
