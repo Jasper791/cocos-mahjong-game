@@ -27,6 +27,9 @@ import { mod_hallServerProtocol } from "./msg/hall.AllMsg";
 const LOCAL_STORAGE_KEY_GAME_PRESETTING: string = "rzf8Tvgi5F4N4WNGnkvQnQEL_GamePreSetting_";
 const BUNDLE_CLUB = "club";
 
+/** 加入房间超时时间(秒): 超时无回包则提示并恢复"加入"按钮 */
+const JOIN_ROOM_TIMEOUT_SEC = 10;
+
 /**
  * 键和值
  */
@@ -285,13 +288,32 @@ export function __regUIEvent(SELF: HallScene): void {
                         JoinRoomResultHandler.reEnableJoinRoomDialog();
                     });
 
+                    // 提示 (沿用 ErrorHintFactory, 错误码 -1 表示本地提示)
+                    const showJoinHint = (strMsg: string): void => {
+                        const oHint = ErrorHintFactory.getCreatedHint();
+                        if (oHint) {
+                            oHint.putErrorCode(-1).putErrorMsg(strMsg).renewDisplay();
+                        }
+                    };
+
                     oDialogNode.getComponent(JoinRoomDialogComp).onJoinRoom = (nNum) => {
                         if (oDialogNode["_bJoining"] || HallScene.isJoinRoomCmdSending()) {
                             cc.log("正在加入房间中, 请勿重复点击");
                             return;
                         }
+
+                        // 本地校验: 空/非数字直接提示, 不发请求
+                        if (!Number.isFinite(nNum) || nNum <= 0) {
+                            showJoinHint("请输入正确的房间号");
+                            return;
+                        }
+
                         oDialogNode["_bJoining"] = true;
                         HallScene.setJoinRoomCmdSending(true);
+
+                        // 每次加入生成一个令牌, 防止上一次的超时回调误伤本次
+                        const nToken = (oDialogNode["_nJoinToken"] || 0) + 1;
+                        oDialogNode["_nJoinToken"] = nToken;
 
                         let oJoinBtn = cc.find("PrimeDialog/Center/ButtonArea/Button_JoinRoom_", oDialogNode);
                         if (null != oJoinBtn) {
@@ -307,6 +329,19 @@ export function __regUIEvent(SELF: HallScene): void {
                                 roomId: nNum,
                             })
                         );
+
+                        // 超时兜底: 服务端一直不回包(如房间不存在)时, 提示并恢复按钮
+                        const oHall = HallScene.getInstance();
+                        if (oHall) {
+                            oHall.scheduleOnce(() => {
+                                if (oDialogNode.isValid &&
+                                    oDialogNode["_bJoining"] &&
+                                    oDialogNode["_nJoinToken"] === nToken) {
+                                    showJoinHint("房间不存在或暂时无法加入，请核对房间号");
+                                    JoinRoomResultHandler.reEnableJoinRoomDialog();
+                                }
+                            }, JOIN_ROOM_TIMEOUT_SEC);
+                        }
                     };
 
                     const oSubViewPlaceHolder = cc.find("Canvas/SubViewPlaceHolder");

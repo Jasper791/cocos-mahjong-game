@@ -1,6 +1,7 @@
 // @import
 import CachedData from "../../../bizdata/script/CachedData";
 import CachingKeyDef from "../../../bizdata/script/CachingKeyDef";
+import ErrorHintFactory from "../../../comm/script/ErrorHintFactory";
 import HallScene from "../hall.HallScene";
 import LoadingWndFactory from "../../../comm/script/LoadingWndFactory";
 import ResKeyDef from "../../../comm/script/ResKeyDef";
@@ -93,9 +94,19 @@ export default class JoinRoomResultHandler {
                 oLoadingWnd.hide();
             }
 
-            JoinRoomResultHandler.__closeJoinRoomDialog();
-
             cc.warn(`加入房间失败: roomId=${oResult?.roomId}, gameType0=${oResult?.gameType0}, gameType1=${oResult?.gameType1}`);
+
+            // 给出明确提示 (手动输入/链接加入/自动加入时都能看到)
+            const oHint = ErrorHintFactory.getCreatedHint();
+            if (oHint) {
+                oHint.putErrorCode(-1).putErrorMsg("房间号错误或房间不存在，请核对后重试").renewDisplay();
+            }
+
+            // 对话框还开着: 恢复"加入"按钮, 保留已输入号码让玩家修改; 不再直接关闭
+            const oDialogNode = JoinRoomResultHandler._oJoinRoomDialogNode;
+            if (null != oDialogNode && oDialogNode.isValid) {
+                JoinRoomResultHandler.reEnableJoinRoomDialog();
+            }
             return;
         }
 

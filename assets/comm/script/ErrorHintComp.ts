@@ -2,6 +2,13 @@
 const { ccclass } = cc._decorator;
 
 /**
+ * 按错误码覆盖服务端文案 (仅客户端展示用)
+ */
+const ERROR_MSG_OVERRIDE: { [nCode: number]: string } = {
+    4010: "房间已满员或游戏已开始，无法加入",
+};
+
+/**
  * 错误提示组件
  */
 @ccclass
@@ -60,9 +67,12 @@ export default class ErrorHintComp extends cc.Component {
      * 刷新显示
      */
     renewDisplay(): void {
+        // 不显示 "[ 错误 xxxx ]" 前缀, 只显示文案; 个别错误码使用客户端优化后的文案
+        const strMsg = ERROR_MSG_OVERRIDE[this._nErrorCode] || this._strErrorMsg;
+
         cc.find("ErrorMsg", this.node)
             .getComponent(cc.Label)
-            .string = `[ 错误 ${this._nErrorCode} ] ${this._strErrorMsg}`;
+            .string = strMsg;
 
         this.node.active = true;
 

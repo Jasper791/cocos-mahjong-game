@@ -720,8 +720,8 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 40,
-      "height": 40
+      "width": 30,
+      "height": 30
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -800,10 +800,10 @@
     "alignMode": 0,
     "_target": null,
     "_alignFlags": 45,
-    "_left": -21.132,
-    "_right": 29.132000000000005,
-    "_top": 16.058,
-    "_bottom": -6.058000000000002,
+    "_left": -16.132,
+    "_right": 34.132000000000005,
+    "_top": 21.058,
+    "_bottom": -1.0580000000000016,
     "_verticalCenter": 0,
     "_horizontalCenter": 0,
     "_isAbsLeft": true,
