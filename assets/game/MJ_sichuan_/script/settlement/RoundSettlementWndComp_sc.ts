@@ -165,6 +165,8 @@ export default class RoundSettlementWndComp extends cc.Component {
             return;
         }
 
+        console.log(`结算玩家数量 = ${this._oSettlementItemArray.length}`, '结算玩家数组 = ', this._oSettlementItemArray);
+
         // 设置房间 Id
         cc.find("RoomIdArea/CurrRoomId", this.node)
             .getComponent(cc.Label)

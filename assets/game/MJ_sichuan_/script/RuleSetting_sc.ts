@@ -1,4 +1,4 @@
-﻿﻿// @import
+// @import
 import RuleKeyDef from "../../../bizdata/script/RuleKeyDef";
 import RuleLanguage from "../../../bizdata/script/RuleLanguage";
 
@@ -14,12 +14,16 @@ type RuleItem = {
 
 /**
  * 四川麻将规则关键字定义（扩展）
+ * 
+ * 注意: 这里的数值必须和创建房间预制体里 RuleKeyAndValComp 的 Key 保持一致
  */
 const SI_CHUAN_RULE_KEY = {
-    /** 血战到底 */
-    KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI: 3001,
-    /** 血流成河 */
-    KEY_PLAY_METHOD_XUE_LIU_CHENG_HE: 3002,
+    /** 血战到底 (预制体 Key = 2001) */
+    KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI: 2001,
+    /** 血流成河 (预制体 Key = 2002) */
+    KEY_PLAY_METHOD_XUE_LIU_CHENG_HE: 2002,
+
+    // ↓ 以下玩法暂未开放, 等预制体配好 Key 后再核对这里的数值
     /** 换三张 */
     KEY_PLAY_METHOD_HUAN_SAN_ZHANG: 3003,
     /** 刮风下雨 */
@@ -36,6 +40,24 @@ const SI_CHUAN_RULE_KEY = {
     KEY_PLAY_METHOD_ZI_MO_JIA_FAN: 3009,
     /** 将对 */
     KEY_PLAY_METHOD_JIANG_DUI: 3010,
+};
+
+/**
+ * 四川麻将规则文案
+ * 
+ * 公共翻译表 (RuleLanguage) 里没有这些 key, 所以在本地翻译
+ */
+const SI_CHUAN_RULE_TEXT: { [nKey: number]: string } = {
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI]: "血战到底",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE]: "血流成河",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG]: "换三张",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU]: "刮风下雨",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU]: "查花猪",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_JIAO]: "查叫",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO]: "金钩钓",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING]: "16番封顶",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN]: "自摸加番",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIANG_DUI]: "将对",
 };
 
 /**
@@ -173,6 +195,15 @@ export default class RuleSetting {
     }
 
     /**
+     * 是否将对
+     * 
+     * @return true = 将对, false = 不是
+     */
+    isJiangDui(): boolean {
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIANG_DUI] == 1;
+    }
+
+    /**
      * 是否一炮多响
      * 
      * @return true = 一炮多响, false = 不是
@@ -241,54 +272,52 @@ export default class RuleSetting {
     /**
      * 获取玩法说明文本
      * 
+     * 创建房间时选了什么就展示什么:
+     * 四川专属规则使用本地文案, 通用规则交给公共翻译表 RuleLanguage
+     * 
      * @return 玩法说明文本
      */
     getPlayMethodDesc(): string {
-        let oKeyList: Array<number> = [];
+        // 按展示顺序列出 [规则关键字, 是否选中]
+        const oCandidateList: Array<[number, boolean]> = [
+            // 玩法模式
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI, this.isXueZhanDaoDi()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE, this.isXueLiuChengHe()],
 
-        // 玩法模式
-        if (this.isXueZhanDaoDi()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI);
-        }
-        if (this.isXueLiuChengHe()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE);
-        }
+            // 其他玩法
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG, this.isHuanSanZhang()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU, this.isGuaFengXiaYu()],
+            [RuleKeyDef.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG, this.isYiPaoDuoXiang()],
+            [RuleKeyDef.KEY_PLAY_METHOD_BU_HUANG_ZHUANG, this.isBuHuangZhuang()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU, this.isChaHuaZhu()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_JIAO, this.isChaJiao()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO, this.isJinGouDiao()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIANG_DUI, this.isJiangDui()],
+            [RuleKeyDef.KEY_PLAY_METHOD_PIAO_FEN, this.isPiaoFen()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN, this.isZiMoJiaFan()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING, this.is16FanFengDing()],
+            [RuleKeyDef.KEY_PLAY_METHOD_64_FAN_FENG_DING, this.is64FanFengDing()],
+        ];
 
-        // 其他玩法
-        if (this.isHuanSanZhang()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG);
-        }
-        if (this.isGuaFengXiaYu()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU);
-        }
-        if (this.isYiPaoDuoXiang()) {
-            oKeyList.push(RuleKeyDef.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG);
-        }
-        if (this.isBuHuangZhuang()) {
-            oKeyList.push(RuleKeyDef.KEY_PLAY_METHOD_BU_HUANG_ZHUANG);
-        }
-        if (this.isChaHuaZhu()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU);
-        }
-        if (this.isChaJiao()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_JIAO);
-        }
-        if (this.isJinGouDiao()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO);
-        }
-        if (this.isPiaoFen()) {
-            oKeyList.push(RuleKeyDef.KEY_PLAY_METHOD_PIAO_FEN);
-        }
-        if (this.isZiMoJiaFan()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN);
-        }
-        if (this.is16FanFengDing()) {
-            oKeyList.push(SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING);
-        }
-        if (this.is64FanFengDing()) {
-            oKeyList.push(RuleKeyDef.KEY_PLAY_METHOD_64_FAN_FENG_DING);
+        let oTextList: Array<string> = [];
+
+        for (let [nKey, bSelected] of oCandidateList) {
+            if (!bSelected) {
+                continue;
+            }
+
+            // 四川专属规则用本地文案, 其余走公共翻译表
+            let strText: string = SI_CHUAN_RULE_TEXT[nKey];
+
+            if (null == strText) {
+                strText = (RuleLanguage.translateByRuleMap(this._oInnerMap, [nKey]) ?? []).join("");
+            }
+
+            if (strText) {
+                oTextList.push(strText);
+            }
         }
 
-        return (RuleLanguage.translateByRuleMap(this._oInnerMap, oKeyList) ?? []).join("、");
+        return oTextList.join("、");
     }
 }

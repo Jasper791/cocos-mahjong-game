@@ -58,7 +58,7 @@ export default class HuPatternDef {
             }
 
             const sName = HUMAN_LANGUAGE_DICT[oKeyAndVal.key] || `未知(${oKeyAndVal.key})`;
-            oStrValArray.push(`${sName} (${oKeyAndVal.val}番)`);
+            oStrValArray.push(`${sName} (x${oKeyAndVal.val})`);
         }
 
         return oStrValArray.join(strJoin);
