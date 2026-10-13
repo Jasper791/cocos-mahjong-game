@@ -497,7 +497,7 @@ export class ExchangeRoomCard extends cc.Component {
             }, 2);
         } else {
             console.error('[ExchangeRoomCard] 自动重试耗尽，请重新进入兑换页或检查服务器/网络');
-            this.showTokenConfigsError('加载失败，请重新进入兑换页重试');
+            // this.showTokenConfigsError('加载失败，请重新进入兑换页重试');
         }
     }
 
@@ -873,7 +873,7 @@ export class ExchangeRoomCard extends cc.Component {
             const valid = await this.checkeTokenBalance(tokenAmount);
             if (!valid) {
                 this.showExchangeError(
-                    '代币余额不足',
+                    '',
                     '您的 ' + (this.selectedTokenConfig.symbol || '') + ' 余额不足以支付本次兑换，请充值后重试'
                 );
                 return;

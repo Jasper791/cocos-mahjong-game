@@ -23,6 +23,29 @@ import { mod_hallServerProtocol } from "./msg/hall.AllMsg";
 const { ccclass } = cc._decorator;
 const BG_MUSIC = "res/1/audio/BGMusic_Hall_";
 
+/** 登录场景名 (TODO: 改成项目中实际的登录场景名) */
+const LOGIN_SCENE_NAME = "Login";
+
+/** 等待 GetMyDetailzRes 返回的超时时间(秒), 超时视为登录失效 */
+const FETCH_USER_DATA_TIMEOUT_SEC = 15;
+
+/** 未登录状态下各节点的展示文本 */
+const LOGGED_OUT_TEXT = {
+    userName: "未登录",
+    userId: "ID：--",
+    address: "请重新登录",
+    roomCard: "--",
+};
+
+/** 节点路径 */
+const NODE_PATH = {
+    userName: "Canvas/TopPanel/UserRelativeArea/UserName",
+    userId: "Canvas/TopPanel/UserRelativeArea/UserId",
+    address: "Canvas/TopPanel/UserRelativeArea/address",
+    portrait: "Canvas/TopPanel/UserRelativeArea/HeadImg/Portrait",
+    roomCardNum: "Canvas/TopPanel/RoomCardArea/CurrRoomCard/Num",
+};
+
 /**
  * 大厅场景
  */
@@ -37,6 +60,11 @@ export default class HallScene extends cc.Component {
      * 是否正在发送 JoinRoomCmd, 防止多处同时发送
      */
     private static _bJoinRoomCmdSending: boolean = false;
+
+    /**
+     * 是否已处于"登录失效"状态, 避免重复弹窗
+     */
+    private _bLoginLost: boolean = false;
 
     /**
      * 获取当前实例
@@ -110,6 +138,11 @@ export default class HallScene extends cc.Component {
             AlertDialogFactory.initByNode(oAlertDialogNode);
         }
 
+        // 【修复】先清掉预制体里的占位内容(用户名/ID/房卡/头像),
+        // 拿到 GetMyDetailzRes 后由 renewDisplay() 覆盖.
+        // 这样无论后续连接超时、钱包重连失败还是消息丢失, 用户看到的都是"未登录"
+        this.renewDisplayAsLoggedOut();
+
         // 注册 UI 事件
         __regUIEvent(this);
 
@@ -135,7 +168,11 @@ export default class HallScene extends cc.Component {
                         this.__fetchPlayerDataWithWalletCheck();
                     } else {
                         cc.error("[HallScene] ensureConnection 完成但 WebSocket 仍未就绪");
+                        this.notifyLoginLost("无法连接服务器，请重新登录");
                     }
+                }).catch((err: any) => {
+                    cc.error("[HallScene] ensureConnection 异常:", err);
+                    this.notifyLoginLost("无法连接服务器，请重新登录");
                 });
             } else {
                 // 兜底：直接 tryInit 并等待
@@ -143,7 +180,13 @@ export default class HallScene extends cc.Component {
                 oMsgBus.waitForReady(15000).then(() => {
                     if (MsgBus.getInstance().isReady()) {
                         this.__fetchPlayerDataWithWalletCheck();
+                    } else {
+                        cc.error("[HallScene] waitForReady 完成但 WebSocket 仍未就绪");
+                        this.notifyLoginLost("无法连接服务器，请重新登录");
                     }
+                }).catch((err: any) => {
+                    cc.error("[HallScene] waitForReady 异常:", err);
+                    this.notifyLoginLost("无法连接服务器，请重新登录");
                 });
             }
         }
@@ -168,7 +211,7 @@ export default class HallScene extends cc.Component {
             }
         }
 
-        cc.log("[HallScene] start() 完成, 已发送 GetMyDetailzCmd");
+        cc.log("[HallScene] start() 完成");
     }
 
     /**
@@ -176,14 +219,18 @@ export default class HallScene extends cc.Component {
      */
     renewDisplay(): void {
         let oMyData = UserData.getMyData();
-        if (null == oMyData) {
-            cc.warn("[HallScene.renewDisplay] 用户数据为空");
+        if (null == oMyData || this._bLoginLost) {
+            cc.warn("[HallScene.renewDisplay] 用户数据为空或登录已失效, 显示未登录状态");
+            this.renewDisplayAsLoggedOut();
             return;
         }
 
+        // 已拿到有效用户数据, 取消登录超时检测
+        this.unschedule(this.__onFetchUserDataTimeout);
+
         cc.log(`[HallScene.renewDisplay] 用户数据: userId=${oMyData.getUserId()}, userName=${oMyData.getUserName()}, roomCard=${oMyData.getRoomCard()}`);
 
-        const oUserNameLabel = cc.find("Canvas/TopPanel/UserRelativeArea/UserName");
+        const oUserNameLabel = cc.find(NODE_PATH.userName);
         if (oUserNameLabel) {
             let oComp = oUserNameLabel.getComponent(cc.Label);
             if (null != oComp) {
@@ -193,7 +240,7 @@ export default class HallScene extends cc.Component {
             cc.warn("[HallScene.renewDisplay] 未找到 UserName 节点");
         }
 
-        const oUserIdLabel = cc.find("Canvas/TopPanel/UserRelativeArea/UserId");
+        const oUserIdLabel = cc.find(NODE_PATH.userId);
         if (oUserIdLabel) {
             let oComp = oUserIdLabel.getComponent(cc.Label);
             if (null != oComp) {
@@ -203,7 +250,7 @@ export default class HallScene extends cc.Component {
             cc.warn("[HallScene.renewDisplay] 未找到 UserId 节点");
         }
 
-        const oRoomCardNum = cc.find("Canvas/TopPanel/RoomCardArea/CurrRoomCard/Num");
+        const oRoomCardNum = cc.find(NODE_PATH.roomCardNum);
         if (oRoomCardNum) {
             let oComp = oRoomCardNum.getComponent(cc.Label);
             if (null != oComp) {
@@ -223,7 +270,7 @@ export default class HallScene extends cc.Component {
         }
 
         // 加载头像并显示
-        const oPortraitNode = cc.find("Canvas/TopPanel/UserRelativeArea/HeadImg/Portrait");
+        const oPortraitNode = cc.find(NODE_PATH.portrait);
         if (oPortraitNode) {
             HeadImgLoader.loadAndShow(
                 oPortraitNode,
@@ -232,7 +279,7 @@ export default class HallScene extends cc.Component {
         }
 
         // 显示钱包地址（前6位 + **** + 后6位）
-        const oAddressLabel = cc.find("Canvas/TopPanel/UserRelativeArea/address");
+        const oAddressLabel = cc.find(NODE_PATH.address);
         if (oAddressLabel) {
             let oComp = oAddressLabel.getComponent(cc.Label);
             if (null != oComp) {
@@ -251,10 +298,96 @@ export default class HallScene extends cc.Component {
     }
 
     /**
+     * 展示"未登录"状态: 清掉用户名/ID/钱包地址/房卡/头像
+     */
+    renewDisplayAsLoggedOut(): void {
+        const setLabel = (strPath: string, strText: string): void => {
+            const oNode = cc.find(strPath);
+            const oComp = oNode ? oNode.getComponent(cc.Label) : null;
+            if (null != oComp) {
+                oComp.string = strText;
+            }
+        };
+
+        setLabel(NODE_PATH.userName, LOGGED_OUT_TEXT.userName);
+        setLabel(NODE_PATH.userId, LOGGED_OUT_TEXT.userId);
+        setLabel(NODE_PATH.address, LOGGED_OUT_TEXT.address);
+        setLabel(NODE_PATH.roomCardNum, LOGGED_OUT_TEXT.roomCard);
+
+        // 头像恢复默认 (如需默认头像, 在这里加载项目里的默认头像资源)
+        const oPortraitNode = cc.find(NODE_PATH.portrait);
+        if (oPortraitNode) {
+            const oSprite = oPortraitNode.getComponent(cc.Sprite);
+            if (null != oSprite) {
+                oSprite.spriteFrame = null;
+            }
+        }
+    }
+
+    /**
+     * 登录状态丢失(断连 / 获取用户数据失败 / ukey 失效)的统一入口.
+     * 运行期断连时, 请在 MsgBus 的 close/error 回调(或重连多次失败后)调用:
+     *   HallScene.getInstance()?.notifyLoginLost("连接已断开，请重新登录");
+     */
+    notifyLoginLost(strReason: string = "连接已断开，请重新登录"): void {
+        if (this._bLoginLost) {
+            return;
+        }
+
+        this._bLoginLost = true;
+        this.unschedule(this.__onFetchUserDataTimeout);
+        cc.warn(`[HallScene] 登录状态丢失: ${strReason}`);
+
+        // 1. 标识未登录
+        this.renewDisplayAsLoggedOut();
+
+        // 2. 提示重新登录
+        this.__showReLoginDialog(strReason);
+    }
+
+    /**
      * 清理 Ukey
      */
     clearUkey(): void {
         cc.sys.localStorage.removeItem(GlobalDef._strLocalStorageUkey);
+    }
+
+    /**
+     * 弹出"重新登录"提示, 点击确定后回到登录场景.
+     * 
+     * TODO: 我没有看到 AlertDialogFactory 的显示接口, 这里按常见签名
+     * show(strMsg, fnOnConfirm) 做了兼容调用; 若签名不同请在此处调整.
+     * 兜底: 弹窗不可用时直接回登录场景, 保证用户不会停留在假登录界面.
+     */
+    private __showReLoginDialog(strMsg: string): void {
+        const oFactory: any = AlertDialogFactory;
+        try {
+            if (AlertDialogFactory.getCreatedDialog() && typeof oFactory.show === "function") {
+                oFactory.show(strMsg, () => this.__goBackToLogin());
+                return;
+            }
+        } catch (err) {
+            cc.error("[HallScene] 弹出重新登录提示失败:", err);
+        }
+
+        cc.warn("[HallScene] 弹窗不可用, 直接返回登录场景");
+        this.__goBackToLogin();
+    }
+
+    /**
+     * 返回登录场景
+     */
+    private __goBackToLogin(): void {
+        // 清掉失效 ukey, 避免登录页拿失效凭证自动登录陷入循环
+        // (若需要保留自动登录, 请删除这一行)
+        this.clearUkey();
+
+        const oMsgBus: any = MsgBus.getInstance();
+        if (oMsgBus && typeof oMsgBus.close === "function") {
+            oMsgBus.close();
+        }
+
+        cc.director.loadScene(LOGIN_SCENE_NAME);
     }
 
     /**
@@ -282,6 +415,7 @@ export default class HallScene extends cc.Component {
             .catch((err: any) => {
                 cc.error("[HallScene] 钱包连接失败:", err);
                 // 钱包连接失败仍然发送请求（不带钱包地址），让服务端返回默认数据
+                // 若服务端也没返回数据, 超时检测会提示重新登录
                 cc.warn("[HallScene] 使用空钱包地址发送请求");
                 this.__sendGetMyDetailzCmd();
             });
@@ -303,12 +437,27 @@ export default class HallScene extends cc.Component {
             mod_hallServerProtocol.msg.HallServerMsgCodeDef._GetMyDetailzCmd,
             cmdObj
         );
+
+        // 启动超时检测: 一段时间内没收到用户数据, 视为登录失效
+        this.unschedule(this.__onFetchUserDataTimeout);
+        this.scheduleOnce(this.__onFetchUserDataTimeout, FETCH_USER_DATA_TIMEOUT_SEC);
+    }
+
+    /**
+     * 获取用户数据超时回调
+     */
+    private __onFetchUserDataTimeout(): void {
+        if (null == UserData.getMyData()) {
+            this.notifyLoginLost("获取用户信息失败，请重新登录");
+        }
     }
 
     /**
      * onDestroy
      */
     onDestroy(): void {
+        this.unschedule(this.__onFetchUserDataTimeout);
+
         if (HallScene._oInstance === this) {
             HallScene._oInstance = null;
         }
