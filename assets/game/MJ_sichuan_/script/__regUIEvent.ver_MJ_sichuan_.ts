@@ -71,23 +71,42 @@ export function __regUIEvent(SELF: MJ_sichuan_Scene, oRuleSetting: RuleSetting):
     // 邀请好友
     cc.find("Canvas/InteractionArea/Button_Invite_").on(
         cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
-            PrefabXFactory.useSpecifyFactoryCreate("share", "sha2.ShareAppDialogFactory", (oDialogNode) => {
-                if (null == oDialogNode) {
-                    return;
-                }
+            let strShareAppURL = GlobalDef._strShareAppURL + "?jr=" + SELF._nRoomId.toString(36);
 
-                // App 分享链接
-                let strShareAppURL = GlobalDef._strShareAppURL + "?jr=" + SELF._nRoomId.toString(36);
-                cc.log(`App 分享链接, shareAppURL = ${strShareAppURL}`);
+            // 标题
+            let strCaption = "【四川麻将】房间号：" + SELF._nRoomId;
 
-                cc.find("Canvas/SubViewPlaceHolder").addChild(oDialogNode);
+            // 描述
+            let strDesc = oRuleSetting.getMaxPlayerAndMaxRoundDesc() + "，" + oRuleSetting.getPaymentWayDesc()
+                + "\n" + oRuleSetting.getPlayMethodDesc();
 
-                oDialogNode.getComponent("sha2.ShareAppDialogComp")
-                    .putCaption("【四川麻将】房间号：" + SELF._nRoomId)
-                    .putDesc(oRuleSetting.getMaxPlayerAndMaxRoundDesc() + "，" + oRuleSetting.getPaymentWayDesc() + "\n" + oRuleSetting.getPlayMethodDesc())
-                    .putLinkAddr(strShareAppURL)
-                    .renewDisplay();
-            });
+            let strFull = strCaption + "\n" + strDesc + "\n" + strShareAppURL;
+            cc.log(`邀请好友文案:\n${strFull}`);
+
+            // 复制到剪贴板（原生环境用 jsb，网页环境用 navigator.clipboard）
+            if (cc.sys.isNative) {
+                (<any>jsb).copyTextToClipboard && (<any>jsb).copyTextToClipboard(strFull);
+            } else if (navigator.clipboard) {
+                navigator.clipboard.writeText(strFull);
+            }
+
+            // PrefabXFactory.useSpecifyFactoryCreate("share", "sha2.ShareAppDialogFactory", (oDialogNode) => {
+            //     if (null == oDialogNode) {
+            //         return;
+            //     }
+
+            //     // App 分享链接
+            //     let strShareAppURL = GlobalDef._strShareAppURL + "?jr=" + SELF._nRoomId.toString(36);
+            //     cc.log(`App 分享链接, shareAppURL = ${strShareAppURL}`);
+
+            //     cc.find("Canvas/SubViewPlaceHolder").addChild(oDialogNode);
+
+            //     oDialogNode.getComponent("sha2.ShareAppDialogComp")
+            //         .putCaption("【四川麻将】房间号：" + SELF._nRoomId)
+            //         .putDesc(oRuleSetting.getMaxPlayerAndMaxRoundDesc() + "，" + oRuleSetting.getPaymentWayDesc() + "\n" + oRuleSetting.getPlayMethodDesc())
+            //         .putLinkAddr(strShareAppURL)
+            //         .renewDisplay();
+            // });
         }
     );
 
@@ -123,8 +142,8 @@ function __button_more_onTouchEnd(SELF: MJ_sichuan_Scene): void {
 
     cc.find("Canvas/InteractionArea/Button_More_")
         .on(cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
-        __showMoreArea();
-    });
+            __showMoreArea();
+        });
 }
 
 /**
@@ -452,18 +471,18 @@ function __button_peng_onTouchEnd(SELF: MJ_sichuan_Scene): void {
     cc.find("Canvas/InteractionArea/ChiPengGangHuOpArea/Button_Peng_")
         .on(cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
 
-        cc.log("执行 \"碰\" 操作");
+            cc.log("执行 \"碰\" 操作");
 
-        // 创建并发送 "碰" 指令
-        MsgBus.getInstance().sendMsg(
-            mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongPengCmd,
-            mod_MJ_sichuan_Protocol.msg.MahjongPengCmd.create({
-            })
-        );
+            // 创建并发送 "碰" 指令
+            MsgBus.getInstance().sendMsg(
+                mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongPengCmd,
+                mod_MJ_sichuan_Protocol.msg.MahjongPengCmd.create({
+                })
+            );
 
-        // 隐藏操作提示
-        SELF.hideChiPengGangHuOpHint();
-    });
+            // 隐藏操作提示
+            SELF.hideChiPengGangHuOpHint();
+        });
 }
 
 /**
@@ -480,18 +499,18 @@ function __button_gang_onTouchEnd(SELF: MJ_sichuan_Scene): void {
     cc.find("Canvas/InteractionArea/ChiPengGangHuOpArea/Button_Gang_")
         .on(cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
 
-        cc.log("执行 \"杠\" 操作");
+            cc.log("执行 \"杠\" 操作");
 
-        // 创建并发送 "杠" 指令
-        MsgBus.getInstance().sendMsg(
-            mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongGangCmd,
-            mod_MJ_sichuan_Protocol.msg.MahjongGangCmd.create({
-            })
-        );
+            // 创建并发送 "杠" 指令
+            MsgBus.getInstance().sendMsg(
+                mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongGangCmd,
+                mod_MJ_sichuan_Protocol.msg.MahjongGangCmd.create({
+                })
+            );
 
-        // 隐藏操作提示
-        SELF.hideChiPengGangHuOpHint();
-    });
+            // 隐藏操作提示
+            SELF.hideChiPengGangHuOpHint();
+        });
 }
 
 /**
@@ -508,17 +527,17 @@ function __button_hu_onTouchEnd(SELF: MJ_sichuan_Scene): void {
     cc.find("Canvas/InteractionArea/ChiPengGangHuOpArea/Button_Hu_")
         .on(cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
 
-        cc.log("执行 \"胡\" 操作");
+            cc.log("执行 \"胡\" 操作");
 
-        MsgBus.getInstance().sendMsg(
-            mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongHuCmd,
-            mod_MJ_sichuan_Protocol.msg.MahjongHuCmd.create({
-            })
-        );
+            MsgBus.getInstance().sendMsg(
+                mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongHuCmd,
+                mod_MJ_sichuan_Protocol.msg.MahjongHuCmd.create({
+                })
+            );
 
-        // 隐藏操作提示
-        SELF.hideChiPengGangHuOpHint();
-    });
+            // 隐藏操作提示
+            SELF.hideChiPengGangHuOpHint();
+        });
 }
 
 /**
@@ -535,17 +554,17 @@ function __button_guo_onTouchEnd(SELF: MJ_sichuan_Scene): void {
     cc.find("Canvas/InteractionArea/ChiPengGangHuOpArea/Button_Guo_")
         .on(cc.Node.EventType.TOUCH_END, (/*oEvent*/) => {
 
-        cc.log("执行 \"过\" 操作");
+            cc.log("执行 \"过\" 操作");
 
-        // 创建并发送 "过" 指令
-        MsgBus.getInstance().sendMsg(
-            mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongGuoCmd,
-            mod_MJ_sichuan_Protocol.msg.MahjongGuoCmd.create({
-            })
-        );
+            // 创建并发送 "过" 指令
+            MsgBus.getInstance().sendMsg(
+                mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._MahjongGuoCmd,
+                mod_MJ_sichuan_Protocol.msg.MahjongGuoCmd.create({
+                })
+            );
 
-        // 隐藏操作提示
-        SELF.hideChiPengGangHuOpHint();
-    });
+            // 隐藏操作提示
+            SELF.hideChiPengGangHuOpHint();
+        });
 }
 //#endregion
