@@ -839,13 +839,13 @@ export class ExchangeRoomCard extends cc.Component {
         await ensureEthersLoaded();
 
         if (!this.selectedTokenConfig) {
-            this.showExchangeError('请先选择支付代币', '请在上方列表中选择一种代币后再兑换');
+            this.showExchangeError('', '请在上方列表中选择一种代币后再兑换');
             return;
         }
 
         const buyCount = parseInt(this.inputRoomCards.string) || 0;
         if (!buyCount || buyCount <= 0) {
-            this.showExchangeError('请输入有效的购买数量', '请输入您想购买的房卡数量');
+            this.showExchangeError('', '请输入您想购买的房卡数量');
             return;
         }
 
@@ -854,7 +854,7 @@ export class ExchangeRoomCard extends cc.Component {
 
         if (buyCount < min || buyCount > max) {
             this.showExchangeError(
-                '购买数量超出允许范围',
+                '',
                 '请输入 ' + this.formatNumber(String(min)) + ' ~ ' + this.formatNumber(String(max)) + ' 之间的数量'
             );
             return;
@@ -882,9 +882,9 @@ export class ExchangeRoomCard extends cc.Component {
             // checkeTokenBalance 内部 catch 抛出：查询 RPC 失败、合约不存在等
             const msg = e?.message || String(e) || '查询失败';
             if (msg.includes('[RPC查余额]')) {
-                this.showExchangeError('查询余额失败', '无法从区块链节点读取钱包余额，请检查网络后重试。\n\n原始错误：' + msg);
+                this.showExchangeError('查询余额失败');
             } else {
-                this.showExchangeError('检查余额时出错', msg);
+                this.showExchangeError('检查余额时出错');
             }
             return;
         }
@@ -896,12 +896,12 @@ export class ExchangeRoomCard extends cc.Component {
         console.info('代币配置', this.selectedTokenConfig);
         console.info('购买数量', buyCount);
         if (!this.selectedTokenConfig) {
-            this.showExchangeError('未选择代币配置', '请关闭页面重新打开后再试');
+            this.showExchangeError('', '请关闭页面重新打开后再试');
             return;
         }
 
         if (!cc.sys.isBrowser) {
-            this.showExchangeError('当前仅支持 Web 平台', '请在浏览器中打开游戏后再进行兑换');
+            this.showExchangeError('',  '请在浏览器中打开游戏后再进行兑换');
             return;
         }
 
@@ -984,39 +984,35 @@ export class ExchangeRoomCard extends cc.Component {
             if (errMsg.includes('[RPC查授权]')) {
                 this.showExchangeError(
                     '查询授权失败',
-                    '无法从区块链节点读取 ERC20 代币授权额度，请检查网络或切换 RPC 节点后重试。\n\n原始错误：' + errMsg.replace('[RPC查授权] ', '')
                 );
             } else if (errMsg.includes('[RPC查余额]')) {
                 this.showExchangeError(
                     '查询余额失败',
-                    '无法从区块链节点读取钱包余额，请检查网络后重试。\n\n原始错误：' + errMsg.replace('[RPC查余额] ', '')
                 );
             } else if (errMsg.includes('授权交易失败')) {
                 this.showExchangeError(
                     '代币授权失败',
-                    '授权交易在链上被回滚（可能是矿工费不够或代币合约异常），请稍后重试。\n\n原始错误：' + errMsg
                 );
             } else if (errMsg.includes('购买交易失败')) {
                 this.showExchangeError(
                     '购买交易失败',
-                    '房卡购买交易在链上被回滚（可能是矿工费不够、授权额度失效或房卡合约暂时不可用），请稍后重试。\n\n原始错误：' + errMsg
                 );
             } else if (errCode === 4001) {
-                this.showExchangeError('您取消了操作', '钱包签名或授权被用户拒绝，兑换已取消');
+                this.showExchangeError('', '钱包签名或授权被用户拒绝，兑换已取消');
             } else if (errCode === -32002 || errMsg.includes('already pending for user')) {
-                this.showExchangeError('钱包请求处理中', '请在 MetaMask 弹窗中确认或关闭之前的请求后重试');
+                this.showExchangeError('', '请在 MetaMask 弹窗中确认或关闭之前的请求后重试');
             } else if (errMsg.includes('insufficient funds') || errMsg.includes('gas required exceeds allowance')) {
                 this.showExchangeError(
-                    '账户余额不足',
+                    '',
                     '您的钱包内代币或原生币（用于支付矿工费）不足，请充值后重试。\n\n原始错误：' + errMsg
                 );
             } else if (errMsg.includes('call revert exception') || errMsg.includes('reverted')) {
                 this.showExchangeError(
-                    '合约调用失败',
-                    '购买房卡的合约被回滚（可能房卡合约暂时不可用或代币授权不足），请稍后再试。\n\n原始错误：' + errMsg
+                    '',
+                    '合约调用失败原始错误：'
                 );
             } else {
-                this.showExchangeError('兑换失败，请稍后重试', errMsg);
+                this.showExchangeError('兑换失败，请稍后重试');
             }
         } finally {
             // LoadingManager.hide();
