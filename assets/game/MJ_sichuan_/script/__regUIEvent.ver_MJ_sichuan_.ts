@@ -86,9 +86,18 @@ export function __regUIEvent(SELF: MJ_sichuan_Scene, oRuleSetting: RuleSetting):
             // 复制到剪贴板（原生环境用 jsb，网页环境用 navigator.clipboard）
             if (cc.sys.isNative) {
                 (<any>jsb).copyTextToClipboard && (<any>jsb).copyTextToClipboard(strFull);
-            } else if (navigator.clipboard) {
-                navigator.clipboard.writeText(strFull);
+                return Promise.resolve(true);
             }
+
+            // 2. 现代 API（需要 HTTPS + 用户手势）
+            if (navigator.clipboard && (<any>window).isSecureContext) {
+                return navigator.clipboard.writeText(strFull)
+                    .then(() => true)
+                    .catch(() => fallbackCopy(strFull));
+            }
+
+            // 3. 兜底方案
+            return Promise.resolve(fallbackCopy(strFull));
 
             // PrefabXFactory.useSpecifyFactoryCreate("share", "sha2.ShareAppDialogFactory", (oDialogNode) => {
             //     if (null == oDialogNode) {
@@ -109,6 +118,41 @@ export function __regUIEvent(SELF: MJ_sichuan_Scene, oRuleSetting: RuleSetting):
             // });
         }
     );
+
+    function fallbackCopy(text: string): boolean {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+
+        // 防止页面滚动和键盘弹出（iOS 很重要）
+        textarea.style.position = 'fixed';
+        textarea.style.top = '0';
+        textarea.style.left = '0';
+        textarea.style.opacity = '0';
+        textarea.setAttribute('readonly', 'readonly');
+
+        document.body.appendChild(textarea);
+
+        let ok = false;
+        try {
+            // iOS 需要用 Range 选中
+            if (/ipad|iphone|ipod/i.test(navigator.userAgent)) {
+                const range = document.createRange();
+                range.selectNodeContents(textarea);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+                textarea.setSelectionRange(0, text.length);
+            } else {
+                textarea.select();
+            }
+            ok = document.execCommand('copy');
+        } catch (e) {
+            ok = false;
+        }
+
+        document.body.removeChild(textarea);
+        return ok;
+    };
 
     // 更多按钮点击事件
     __button_more_onTouchEnd(SELF);

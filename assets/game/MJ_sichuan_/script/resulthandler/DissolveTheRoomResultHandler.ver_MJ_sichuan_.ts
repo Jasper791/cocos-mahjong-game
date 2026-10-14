@@ -4,6 +4,7 @@ import SceneXLoader from "../../../../comm/script/SceneXLoader";
 import CachedData from "../../../../bizdata/script/CachedData";
 import CachingKeyDef from "../../../../bizdata/script/CachingKeyDef";
 import { mod_MJ_sichuan_Protocol } from "../msg/AllMsg.ver_MJ_sichuan_";
+import MJ_sichuan_Scene from "../MJ_sichuan_Scene";
 import { clearQuitTimeout } from "../__regUIEvent.ver_MJ_sichuan_";
 //#endregion
 
@@ -33,6 +34,14 @@ export default class DissolveTheRoomResultHandler {
             return;
         }
 
+        // 与 -30001、同步房间数据为空 共用同一套退出清理
+        const oScene = MJ_sichuan_Scene.getInstance();
+        if (null != oScene) {
+            oScene.exitRoomByServer();
+            return;
+        }
+
+        // 场景已经不在了, 保持原有兜底
         // 清除缓存的房间数据
         CachedData.getInstance().remove(CachingKeyDef.CACHED_ROOM);
 

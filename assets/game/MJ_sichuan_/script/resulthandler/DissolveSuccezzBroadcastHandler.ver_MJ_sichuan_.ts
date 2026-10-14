@@ -26,6 +26,15 @@ export default class DissolveSuccezzBroadcastHandler {
         if (null == oBroadcast) {
             return;
         }
+
+        // 进入退出流程: 关闭解散窗口、停止定时器、清理本地房间状态.
+        // 如果已经被 -30001 等其他路径处理过, 就不要重复切场景.
+        const oCurrScene = MJ_sichuan_Scene.getInstance();
+        if (null != oCurrScene && !oCurrScene.beginLeaveRoom()) {
+            cc.log("[DissolveSuccezzBroadcastHandler] 房间已在退出流程中, 忽略重复广播");
+            return;
+        }
+
         cc.log("[DissolveSuccezzBroadcastHandler] 收到房间解散成功广播, 2000ms后返回大厅");
         clearQuitTimeout();
 

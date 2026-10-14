@@ -38,14 +38,31 @@ export default class SyncRoomDataResultHandler {
 
         if (bRoomDissolved) {
             cc.log("[SyncRoomDataResultHandler_sc] 房间已解散，直接返回大厅");
-            // 清除缓存的房间数据
-            CachedData.getInstance().remove(CachingKeyDef.CACHED_ROOM);
-            // 标记刚刚退出了房间，防止 HallScene 自动加入
-            CachedData.getInstance().set(CachingKeyDef.JUST_QUITTED_ROOM, true);
+
+            const oExitScene = MJ_sichuan_Scene.getInstance();
+            if (null != oExitScene) {
+                // 统一退出: 关解散窗口、停定时器、清状态、回大厅 ( 内部防重入 )
+                oExitScene.exitRoomByServer();
+            } else {
+                // 场景已经不在了, 保持原有兜底
+                // 清除缓存的房间数据
+                CachedData.getInstance().remove(CachingKeyDef.CACHED_ROOM);
+                // 标记刚刚退出了房间，防止 HallScene 自动加入
+                CachedData.getInstance().set(CachingKeyDef.JUST_QUITTED_ROOM, true);
+                // 返回大厅
+                SceneXLoader.loadHallScene();
+            }
+
             // 隐藏加载窗口
             LoadingWndFactory.getCreatedWnd().hide();
-            // 返回大厅
-            SceneXLoader.loadHallScene();
+            return;
+        }
+
+        // 解散投票超时后的探测回包: 房间还在, 只用来判断房间状态, 不重建牌桌
+        const oProbeScene = MJ_sichuan_Scene.getInstance();
+        if (null != oProbeScene && oProbeScene.isProbingRoom()) {
+            oProbeScene.setProbingRoom(false);
+            cc.log("[SyncRoomDataResultHandler_sc] 探测结果: 房间仍然存在, 跳过重建牌桌");
             return;
         }
 
@@ -59,6 +76,11 @@ export default class SyncRoomDataResultHandler {
                 if (null != oSceneNode) {
                     oScene = oSceneNode.getComponent(MJ_sichuan_Scene);
                 }
+            }
+
+            // 加载牌值图片期间已经开始退出房间, 不要再更新牌桌
+            if (null != oScene && oScene.isLeavingRoom()) {
+                return;
             }
 
             if (null != oScene) {

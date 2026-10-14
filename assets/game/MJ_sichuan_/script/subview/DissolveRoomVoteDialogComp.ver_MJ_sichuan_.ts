@@ -64,6 +64,17 @@ export default class DissolveRoomVoteDialogComp extends cc.Component {
      */
     private _nRemainTime: number;
 
+    /**
+     * 是否有人拒绝 ( 有人拒绝时不会解散, 不需要超时探测 )
+     */
+    private _bHasReject: boolean = false;
+
+    /**
+     * 倒计时结束后仍然没有结果时的回调, 由创建方决定如何探测房间状态.
+     * 组件本身不直接依赖场景类, 避免循环引用.
+     */
+    onProbeRoom: () => void = null;
+
     // /**
     //  * onLoad
     //  */
@@ -215,6 +226,9 @@ export default class DissolveRoomVoteDialogComp extends cc.Component {
             }
         }
 
+        this._bHasReject = bHasReject;
+        // 新的投票结果到来, 重置之前的探测
+        this.unschedule(this.probeRoomAlive);
         this.unschedule(this.updateRemainTimeDisplay);
 
         if (!bHasReject) {
@@ -241,8 +255,8 @@ export default class DissolveRoomVoteDialogComp extends cc.Component {
      * 更新剩余时间显示
      */
     private updateRemainTimeDisplay(): void {
-        // 减掉 1 秒
-        this._nRemainTime = Math.max(0, this._nRemainTime - 1000);
+        // 减掉 1 秒 ( 未设置剩余时间时按 0 处理, 避免 NaN )
+        this._nRemainTime = Math.max(0, (this._nRemainTime || 0) - 1000);
 
         if (this._nRemainTime <= 0) {
             // 取消定时任务
@@ -251,12 +265,36 @@ export default class DissolveRoomVoteDialogComp extends cc.Component {
             cc.find("Dialog/Content_2_", this.node)
                 .getComponent(cc.Label)
                 .string = "";
+
+            // 有人拒绝时本来就不会解散, 无需探测.
+            // 否则宽限 3 秒等服务端的解散成功广播, 没到就每 3 秒探测一次, 最多 3 次.
+            if (!this._bHasReject) {
+                this.schedule(this.probeRoomAlive, 3, 2, 3);
+            }
             return;
         }
 
         cc.find("Dialog/Content_2_", this.node)
             .getComponent(cc.Label)
             .string = (this._nRemainTime / 1000).toFixed(0) + " 秒后自动同意解散！";
+    }
+
+    /**
+     * 倒计时结束后探测房间是否还在
+     */
+    private probeRoomAlive(): void {
+        cc.log("[DissolveVote] 倒计时结束仍无结果, 探测房间状态");
+
+        if ("function" == typeof(this.onProbeRoom)) {
+            this.onProbeRoom();
+        }
+    }
+
+    /**
+     * 停止超时探测
+     */
+    stopProbe(): void {
+        this.unschedule(this.probeRoomAlive);
     }
 
     /**
@@ -268,7 +306,8 @@ export default class DissolveRoomVoteDialogComp extends cc.Component {
      */
     updateUserVote(nUserId: number, nYes: number): DissolveRoomVoteDialogComp {
         if (nUserId <= 0 || 
-            nYes < 0) {
+            nYes < 0 || 
+            null == this._oWaiting4PlayerArray) {
             return this;
         }
 

@@ -34,7 +34,10 @@ export default class DissolutionVoteBroadcastHandler {
 
         if (0 == oBroadcast.yes) {
             setTimeout(() => {
-                oDialogComp.node.destroy();
+                // 窗口可能已经被其他流程关闭
+                if (cc.isValid(oDialogComp.node)) {
+                    oDialogComp.node.destroy();
+                }
             }, 2000);
         }
     }

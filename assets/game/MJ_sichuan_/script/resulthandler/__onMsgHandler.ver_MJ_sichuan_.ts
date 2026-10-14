@@ -53,6 +53,20 @@ import OpeningPhaseBroadcastHandler from "./OpeningPhaseBroadcastHandler.ver_MJ_
 import MultiHuBroadcastHandler from "./MultiHuBroadcastHandler";
 //#endregion
 
+// 房间退出流程中需要忽略的消息:
+// 这些消息会让界面重新弹窗或重新同步, 属于旧房间的迟到回包.
+// 注意: 结算类广播 ( RoomSettlementBroadcast 等 ) 不在其中,
+// 因为解散成功后还要用它来弹结算窗口.
+const LEAVING_IGNORE_SET: { [strKey: string]: boolean } = {
+    DissolveTheRoomBroadcast: true,
+    DissolutionVoteBroadcast: true,
+    SyncRoomDataResult: true,
+    ReconnResult: true,
+    ReconnectResult: true,
+    JoinRoomBroadcast: true,
+    PrepareBroadcast: true,
+};
+
 // 消息处理器字典
 let g_oMsgHandlerMap_hall: { [strKey: string]: any, } = null;
 
@@ -140,6 +154,13 @@ export function __onMsgHandler(SELF: MJ_sichuan_Scene): void {
 
         if (null == strMsgClazzName || 
             null == oMsgBody) {
+            return;
+        }
+
+        // 房间已经在退出流程中 ( 或场景已销毁 ), 忽略旧房间的迟到回包,
+        // 避免重新弹出投票窗口、重新同步牌桌
+        if (SELF.isLeavingRoom() && LEAVING_IGNORE_SET[strMsgClazzName]) {
+            cc.log(`[忽略迟到消息] ${strMsgClazzName}`);
             return;
         }
 

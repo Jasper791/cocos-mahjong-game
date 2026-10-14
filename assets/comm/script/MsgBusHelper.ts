@@ -55,6 +55,41 @@ export function setOnErrorHintCallback(funCallback: (() => void) | null): void {
 }
 
 /**
+ * 错误码钩子 (由场景级代码设置)
+ *
+ * 返回 true 表示该错误码已被场景处理, MsgBusHelper 不再弹默认提示.
+ * 返回 false 则继续走默认提示.
+ * 同样是为了避免在 comm 模块中直接依赖具体游戏模块.
+ */
+export type ErrorCodeHook = (
+    nErrorCode: number,
+    oResult: mod_commProtocol.msg.IErrorHintResult
+) => boolean;
+
+let _funErrorCodeHook: ErrorCodeHook | null = null;
+
+/**
+ * 设置错误码钩子
+ *
+ * @param funHook 钩子函数, 传 null 可清除
+ */
+export function setErrorCodeHook(funHook: ErrorCodeHook | null): void {
+    _funErrorCodeHook = funHook;
+}
+
+/**
+ * 清除错误码钩子
+ * 只有当前钩子仍然是传入的这个时才清除, 避免旧场景销毁时误清新场景的钩子
+ *
+ * @param funHook 钩子函数
+ */
+export function clearErrorCodeHook(funHook: ErrorCodeHook): void {
+    if (_funErrorCodeHook === funHook) {
+        _funErrorCodeHook = null;
+    }
+}
+
+/**
  * 消息总线助手
  *
  * 【关键修复】恢复历史版本方式: 不作为常驻节点, 每个场景拥有自己的 MsgBusHelper。
@@ -525,6 +560,19 @@ function __handleErrorHintResult(
     let oLoadingWnd = LoadingWndFactory.getCreatedWnd();
     if (null != oLoadingWnd) {
         oLoadingWnd.hide();
+    }
+
+    // 场景级按错误码处理 (如四川麻将房间错误码 -30001 ~ -30003)
+    if (null != _funErrorCodeHook) {
+        let bConsumed = false;
+        try {
+            bConsumed = _funErrorCodeHook(oResult.errorCode, oResult);
+        } catch (e) {
+            cc.error("[MsgBusHelper] 错误码钩子执行异常:", e);
+        }
+        if (bConsumed) {
+            return;
+        }
     }
 
     // 显示错误提示

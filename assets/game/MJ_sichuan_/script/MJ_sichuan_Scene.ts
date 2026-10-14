@@ -18,8 +18,12 @@ import UserData from "../../../bizdata/script/UserData";
 import Ver from "../../../comm/script/Ver";
 import { __createMahjongTable } from "./__createMahjongTable_sc";
 import { __onMsgHandler } from "./resulthandler/__onMsgHandler.ver_MJ_sichuan_";
-import { __regUIEvent } from "./__regUIEvent.ver_MJ_sichuan_";
+import { __regUIEvent, clearQuitTimeout } from "./__regUIEvent.ver_MJ_sichuan_";
 import { mod_chatServerProtocol, mod_MJ_sichuan_Protocol } from "./msg/AllMsg.ver_MJ_sichuan_";
+import DissolveRoomVoteDialogComp from "./subview/DissolveRoomVoteDialogComp.ver_MJ_sichuan_";
+import DissolveRoomConfirmDialogComp from "./subview/DissolveRoomConfirmDialogComp.ver_MJ_sichuan_";
+import ErrorHintFactory from "../../../comm/script/ErrorHintFactory";
+import { setErrorCodeHook, clearErrorCodeHook } from "../../../comm/script/MsgBusHelper";
 //#endregion
 
 // @const
@@ -99,10 +103,61 @@ export default class MJ_sichuan_Scene extends cc.Component {
     private _oQueMenMap: { [nUserId: number]: number } = {};
 
     /**
+     * 是否正在退出房间, 防止多个错误消息/广播重复触发退出,
+     * 同时用于忽略旧房间的迟到回包
+     */
+    private _bLeavingRoom: boolean = false;
+
+    /**
+     * 是否正在探测房间是否还在 ( 解散投票超时之后 ),
+     * 探测回包只用来判断房间状态, 不重建牌桌
+     */
+    private _bProbingRoom: boolean = false;
+
+    /**
+     * 四川房间错误码处理, 只按错误码判断, 不匹配文案
+     * 由 MsgBusHelper 在收到 ErrorHintResult 时调用, 返回 true 表示已处理
+     *
+     * @param nErrorCode 错误码
+     */
+    private _funErrorCodeHook = (nErrorCode: number): boolean => {
+        switch (nErrorCode) {
+            case -30001:
+                // 房间已结束或不存在: 统一退出 ( 内部防重入, 并显示提示 )
+                this.exitRoomByServer(-30001);
+                return true;
+
+            case -30002:
+                // 服务暂时不可用: 保留房间状态, 只提示
+                if (!this.isLeavingRoom()) {
+                    this.showRoomHint(-30002);
+                }
+                return true;
+
+            case -30003:
+                // 路由异常: 保留房间状态, 停止连续重试, 不认定房间结束
+                if (!this.isLeavingRoom()) {
+                    this.stopRoomRequestRetries();
+                    this.showRoomHint(-30003);
+                }
+                return true;
+
+            default:
+                // 其他错误码 ( 包括 -1 ) 走原有的默认提示, 不当作房间结束
+                return false;
+        }
+    };
+
+    /**
      * onLoad
      */
     onLoad(): void {
         MJ_sichuan_Scene._oInstance = this;
+
+        // 新进入房间一定要重置
+        this._bLeavingRoom = false;
+        this._bProbingRoom = false;
+        setErrorCodeHook(this._funErrorCodeHook);
 
         ScreenAdapter.preInit();
         ScreenAdapter.getInstance().init();
@@ -251,13 +306,154 @@ export default class MJ_sichuan_Scene extends cc.Component {
             MJ_sichuan_Scene._oInstance = null;
         }
 
+        // 只有当前钩子仍然是自己的时候才清除, 不影响新场景
+        clearErrorCodeHook(this._funErrorCodeHook);
+
         // 【修复】延迟移除协议，确保解散相关消息（DissolveTheRoomResult/DissolveSuccezzBroadcast）
         // 能在场景切换过程中被正确处理
         setTimeout(() => {
+            // 3 秒内已经进入新的四川房间, 就不要把新场景刚添加的协议移除掉
+            if (null != MJ_sichuan_Scene.getInstance()) {
+                cc.log("[MJ_sichuan_Scene] 已进入新的四川房间, 跳过移除协议");
+                return;
+            }
+
             MsgRecognizer.removeProtocolByName("MJ_sichuan_");
             MsgRecognizer.removeProtocolByName("chat");
             cc.log("[MJ_sichuan_Scene] 延迟移除 MJ_sichuan_ 和 chat 协议完成");
         }, 3000);
+    }
+
+    /**
+     * 是否正在退出房间 ( 或场景已经销毁 )
+     * 消息处理器据此忽略旧房间的迟到回包
+     */
+    isLeavingRoom(): boolean {
+        return this._bLeavingRoom || !cc.isValid(this.node);
+    }
+
+    /**
+     * 设置是否正在探测房间状态
+     *
+     * @param bVal 布尔值
+     */
+    setProbingRoom(bVal: boolean): void {
+        this._bProbingRoom = bVal;
+    }
+
+    /**
+     * 是否正在探测房间状态
+     */
+    isProbingRoom(): boolean {
+        return this._bProbingRoom;
+    }
+
+    /**
+     * 进入退出流程: 停定时器、关解散窗口、清本地房间状态. 不负责切场景.
+     *
+     * @return false 表示已经在退出中, 调用方应直接返回
+     */
+    beginLeaveRoom(): boolean {
+        if (this._bLeavingRoom) {
+            return false;
+        }
+
+        this._bLeavingRoom = true;
+        this._bProbingRoom = false;
+
+        clearQuitTimeout();
+        this.unscheduleAllCallbacks();
+        cc.Tween.stopAllByTarget(this.node);
+        this.closeDissolveDialog();
+        this.clearLocalRoomState();
+        return true;
+    }
+
+    /**
+     * 服务端判定房间已结束, 立即退出并返回大厅
+     * ( -30001、DissolveTheRoomResult、同步房间数据为空 都走这里 )
+     *
+     * @param nErrorCode 需要提示的错误码, 缺省则不提示
+     */
+    exitRoomByServer(nErrorCode?: number): void {
+        if (!this.beginLeaveRoom()) {
+            return;
+        }
+
+        // 标记刚刚退出了房间, 防止 HallScene 自动加入
+        CachedData.getInstance().set(CachingKeyDef.JUST_QUITTED_ROOM, true);
+
+        if (null != nErrorCode) {
+            // 错误提示节点是常驻节点, 切换场景之后仍会继续显示
+            this.showRoomHint(nErrorCode);
+        }
+
+        SceneXLoader.loadHallScene();
+    }
+
+    /**
+     * 显示房间相关错误提示, 文案见 ErrorHintComp 的 ERROR_MSG_OVERRIDE
+     *
+     * @param nErrorCode 错误码
+     * @param strMsg 缺省文案
+     */
+    showRoomHint(nErrorCode: number, strMsg: string = ""): void {
+        const oHint = ErrorHintFactory.getCreatedHint();
+
+        if (null != oHint) {
+            oHint.putErrorCode(nErrorCode)
+                .putErrorMsg(strMsg)
+                .renewDisplay();
+        }
+    }
+
+    /**
+     * 停止房间相关请求的连续重试 ( 解散投票超时探测等 )
+     */
+    stopRoomRequestRetries(): void {
+        this._bProbingRoom = false;
+
+        const oCanvas = cc.Canvas.instance;
+        if (null == oCanvas) {
+            return;
+        }
+
+        const oVoteComp = oCanvas.node.getComponentInChildren(DissolveRoomVoteDialogComp);
+        if (null != oVoteComp) {
+            oVoteComp.stopProbe();
+        }
+    }
+
+    /**
+     * 关闭解散房间相关的窗口 ( 投票窗口、确认窗口 )
+     */
+    closeDissolveDialog(): void {
+        const oCanvas = cc.Canvas.instance;
+        if (null == oCanvas) {
+            return;
+        }
+
+        const oVoteComp = oCanvas.node.getComponentInChildren(DissolveRoomVoteDialogComp);
+        if (null != oVoteComp && cc.isValid(oVoteComp.node)) {
+            oVoteComp.node.destroy();
+        }
+
+        const oConfirmComp = oCanvas.node.getComponentInChildren(DissolveRoomConfirmDialogComp);
+        if (null != oConfirmComp && cc.isValid(oConfirmComp.node)) {
+            oConfirmComp.node.destroy();
+        }
+    }
+
+    /**
+     * 清除本地房间状态: 房间号、牌局索引、缺门数据、房间缓存
+     */
+    clearLocalRoomState(): void {
+        this._nRoomId = -1;
+        this._nRoomOwnerId = -1;
+        this._nCurrRoundIndex = -1;
+        this._nCurrPlayerCount = 0;
+        this._oQueMenMap = {};
+        CachedData.getInstance().remove(CachingKeyDef.CACHED_ROOM);
     }
 
     /**
