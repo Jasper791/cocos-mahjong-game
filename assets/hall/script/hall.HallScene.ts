@@ -7,6 +7,8 @@ import GlobalDef from "../../comm/script/GlobalDef";
 import HeadImgLoader from "../../comm/script/HeadImgLoader";
 import LoadingWndFactory from "../../comm/script/LoadingWndFactory";
 import LocalBrowser from "../../comm/script/LocalBrowser";
+// TODO: 按项目实际目录调整 LoadingManager 的路径
+import { LoadingManager } from "../../comm/script/Loading/LoadingManager";
 import ModConfig from "./hall.ModConfig";
 import MsgBus from "../../comm/script/MsgBus";
 import MsgBusHelper from "../../comm/script/MsgBusHelper";
@@ -138,6 +140,10 @@ export default class HallScene extends cc.Component {
             AlertDialogFactory.initByNode(oAlertDialogNode);
         }
 
+        // 进入大厅过渡: 连接服务器 + 拉取用户数据期间显示 loading,
+        // 收到有效用户数据 / 登录失效时隐藏
+        // LoadingManager.show("正在进入大厅...");
+
         // 【修复】先清掉预制体里的占位内容(用户名/ID/房卡/头像),
         // 拿到 GetMyDetailzRes 后由 renewDisplay() 覆盖.
         // 这样无论后续连接超时、钱包重连失败还是消息丢失, 用户看到的都是"未登录"
@@ -227,6 +233,7 @@ export default class HallScene extends cc.Component {
 
         // 已拿到有效用户数据, 取消登录超时检测
         this.unschedule(this.__onFetchUserDataTimeout);
+        LoadingManager.hide();
 
         cc.log(`[HallScene.renewDisplay] 用户数据: userId=${oMyData.getUserId()}, userName=${oMyData.getUserName()}, roomCard=${oMyData.getRoomCard()}`);
 
@@ -336,6 +343,7 @@ export default class HallScene extends cc.Component {
 
         this._bLoginLost = true;
         this.unschedule(this.__onFetchUserDataTimeout);
+        LoadingManager.hide();
         cc.warn(`[HallScene] 登录状态丢失: ${strReason}`);
 
         // 1. 标识未登录
@@ -387,7 +395,10 @@ export default class HallScene extends cc.Component {
             oMsgBus.close();
         }
 
-        cc.director.loadScene(LOGIN_SCENE_NAME);
+        LoadingManager.show("正在返回登录...");
+        cc.director.loadScene(LOGIN_SCENE_NAME, () => {
+            LoadingManager.hide();
+        });
     }
 
     /**

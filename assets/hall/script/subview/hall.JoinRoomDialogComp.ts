@@ -1,8 +1,13 @@
 // @import
 import ErrorHintFactory from "../../../comm/script/ErrorHintFactory";
+// TODO: 按项目实际目录调整 LoadingManager 的路径
+import { LoadingManager } from "../../../comm/script/Loading/LoadingManager";
 
 // @const
 const { ccclass } = cc._decorator;
+
+/** 加入房间 loading 的兜底超时(秒), 防止服务端无响应时一直转圈 */
+const JOIN_LOADING_TIMEOUT_SEC = 10;
 
 /**
  * 加入房间对话框组件
@@ -47,6 +52,24 @@ export default class JoinRoomDialogComp extends cc.Component {
     //  */
     // update(nDeltaTime: number): void {
     // }
+
+    /**
+     * 隐藏加入房间 loading.
+     * 加入成功 / 失败的消息处理里也可调用: HallScene 中拿到 JoinRoomRes 后
+     * 直接 LoadingManager.hide() 即可, 这里的定时器只是兜底.
+     */
+    hideJoinLoading(): void {
+        this.unschedule(this.hideJoinLoading);
+        LoadingManager.hide();
+    }
+
+    /**
+     * 销毁时确保 loading 被关掉
+     */
+    onDestroy(): void {
+        this.unschedule(this.hideJoinLoading);
+        LoadingManager.hide();
+    }
 
     /**
      * 当数字输入完成
@@ -136,8 +159,20 @@ function __regUIEvent(SELF: JoinRoomDialogComp): void {
                 return;
             }
 
+            // 已在加入中, 忽略重复点击
+            if (LoadingManager?.isShowing()) {
+                return;
+            }
+
+            // 显示 loading, 并设置兜底超时
+            LoadingManager.show("正在加入房间...");
+            SELF.unschedule(SELF.hideJoinLoading);
+            SELF.scheduleOnce(SELF.hideJoinLoading, JOIN_LOADING_TIMEOUT_SEC);
+
             if (null != SELF.onJoinRoom) {
                 SELF.onJoinRoom(Number.parseInt(strCurrNum));
+            } else {
+                SELF.hideJoinLoading();
             }
         }
     );
