@@ -8,7 +8,7 @@ import HeadImgLoader from "../../comm/script/HeadImgLoader";
 import LoadingWndFactory from "../../comm/script/LoadingWndFactory";
 import LocalBrowser from "../../comm/script/LocalBrowser";
 // TODO: 按项目实际目录调整 LoadingManager 的路径
-import { LoadingManager } from "../../comm/script/Loading/LoadingManager";
+import { LoadingManager } from "../../resources/components/scripts/Loading/LoadingManager";
 import ModConfig from "./hall.ModConfig";
 import MsgBus from "../../comm/script/MsgBus";
 import MsgBusHelper from "../../comm/script/MsgBusHelper";

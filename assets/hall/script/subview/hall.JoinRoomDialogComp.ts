@@ -1,7 +1,7 @@
 // @import
 import ErrorHintFactory from "../../../comm/script/ErrorHintFactory";
 // TODO: 按项目实际目录调整 LoadingManager 的路径
-import { LoadingManager } from "../../../comm/script/Loading/LoadingManager";
+import { LoadingManager } from "../../../resources/components/scripts/Loading/LoadingManager";
 
 // @const
 const { ccclass } = cc._decorator;

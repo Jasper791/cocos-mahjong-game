@@ -34,8 +34,8 @@ export class LoadingManager {
     /** 预制体配置 */
     // 默认指向 assets/resources/comm/prefab/Loading.prefab
     // (cc.resources 只能加载 resources 目录下的资源, 请把预制体放到这里)
-    private static _prefabPath: string = "res/0/prefab/Loading";
-    private static _bundleName: string = "comm";
+    private static _prefabPath: string = "components/prefabs/Loading";
+    private static _bundleName: string = "resources";
     private static _prefabLoading: boolean = false;
     private static _prefabFailed: boolean = false;
 
