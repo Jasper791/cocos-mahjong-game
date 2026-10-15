@@ -1,32 +1,71 @@
 import GlobalDef from "./GlobalDef";
 
+/**
+ * 屏幕/浏览器/WebView 横屏适配管理器
+ *
+ * 方案:
+ *   - 始终使用 GlobalDef 中的标准设计分辨率(1920x1080)
+ *   - WebView: FIXED_HEIGHT 策略 + setOrientation(LANDSCAPE)
+ *   - 浏览器: FIXED_WIDTH 策略
+ *   - 物理尺寸通过 cc.view.setFrameSize() 设置
+ *   - 画布的旋转 / margin / 尺寸完全交给引擎管理，本类只负责背景色和铺满
+ *
+ * 死循环防护(三层):
+ *   1. 关闭 resizeWithBrowserSize，避免引擎自己监听 resize 与本类互相触发
+ *   2. 尺寸未变化时不再调用 setFrameSize(去重)
+ *   3. 重入锁: setFrameSize 同步触发的 resize 回调直接忽略
+ */
 export default class ScreenAdapter {
     private static _oInstance: ScreenAdapter = null;
 
     private _bInited: boolean = false;
     private static _bPreInited: boolean = false;
     private static _bAudioResumed: boolean = false;
+
+    /** WebView 判定结果缓存(UA 不会变，只算一次) */
+    private static _bWebViewChecked: boolean = false;
     private static _bIsInWebView: boolean = false;
+
     private static _nWebViewCheckTimer: number = 0;
     private static _nWebViewCheckCount: number = 0;
-    private static _nLastWidth: number = 0;
-    private static _nLastHeight: number = 0;
 
-    /**
-     * 尺寸检测是否已停止
-     * 登录成功进入 HallScene 后停止所有尺寸检测，避免场景切换时尺寸调整干扰
-     */
+    /** 尺寸检测是否已停止(进入大厅后停止，避免场景切换时被干扰) */
     private static _bSizeMonitorStopped: boolean = false;
+
+    /** 重入锁: setFrameSize / setOrientation 会同步触发 resize 回调 */
+    private static _bInResize: boolean = false;
+    /** 上一次已应用到引擎的帧尺寸，用于去重 */
+    private static _nAppliedWidth: number = 0;
+    private static _nAppliedHeight: number = 0;
+
+    /** 自己监听的 window 事件(替代引擎的 resizeWithBrowserSize) */
+    private static _nWindowResizeTimer: number = 0;
+    private static _fnWindowResize: () => void = null;
+
+    /** 缓存 canvas 引用，避免每次都查 DOM */
+    private static _oCanvas: HTMLCanvasElement = null;
 
     private constructor() {
     }
 
+    static getInstance(): ScreenAdapter {
+        if (null == ScreenAdapter._oInstance) {
+            ScreenAdapter._oInstance = new ScreenAdapter();
+        }
+        return ScreenAdapter._oInstance;
+    }
+
+    // ------------------------------------------------------------------
+    // 对外接口
+    // ------------------------------------------------------------------
+
     /**
      * 停止所有尺寸检测
      * - 清除 WebView 尺寸监测定时器
-     * - 移除 resize 回调
-     * - 后续所有尺寸调整方法将被跳过
-     * 
+     * - 移除 window resize / orientationchange 监听
+     * - 后续所有尺寸调整方法都会被跳过
+     *   (引擎的 resize 回调保留，但内部有标志位拦截，不会再做任何事)
+     *
      * 调用时机：
      * 1. UserLoginScene 点击钱包登录按钮时
      * 2. HallScene 加载时
@@ -37,74 +76,37 @@ export default class ScreenAdapter {
         }
         ScreenAdapter._bSizeMonitorStopped = true;
 
-        // 停止 WebView 尺寸监测定时器
         if (ScreenAdapter._nWebViewCheckTimer > 0) {
             clearInterval(ScreenAdapter._nWebViewCheckTimer);
             ScreenAdapter._nWebViewCheckTimer = 0;
             cc.log("[ScreenAdapter] WebView 尺寸监测定时器已停止");
         }
 
-        // 移除 resize 回调
-        if (cc.sys.isBrowser) {
-            cc.view.setResizeCallback(null);
-        }
+        ScreenAdapter._removeWindowResizeListener();
 
         cc.log("[ScreenAdapter] 所有尺寸检测已停止");
     }
 
-    /**
-     * 尺寸检测是否已停止
-     */
     static isSizeMonitorStopped(): boolean {
         return ScreenAdapter._bSizeMonitorStopped;
     }
 
-    private static _detectWebView(): boolean {
-        if (ScreenAdapter._bIsInWebView) {
-            return true;
-        }
-
-        if (typeof navigator === 'undefined' || !navigator.userAgent) {
-            return false;
-        }
-
-        let strUserAgent = navigator.userAgent.toLowerCase();
-        if (strUserAgent.indexOf('wv') !== -1 ||
-            strUserAgent.indexOf('webview') !== -1 ||
-            (strUserAgent.indexOf('android') !== -1 && strUserAgent.indexOf('browser') === -1) ||
-            (strUserAgent.indexOf('iphone') !== -1 && strUserAgent.indexOf('safari') === -1)) {
-            ScreenAdapter._bIsInWebView = true;
-            return true;
-        }
-
-        return false;
-    }
-
-    static getInstance(): ScreenAdapter {
-        if (null == ScreenAdapter._oInstance) {
-            ScreenAdapter._oInstance = new ScreenAdapter();
-        }
-        return ScreenAdapter._oInstance;
-    }
-
+    /**
+     * 引擎启动前调用(只执行一次)
+     */
     static preInit(): void {
         if (ScreenAdapter._bPreInited) {
             return;
         }
-
         ScreenAdapter._bPreInited = true;
 
-        // 【关键修复】在最顶层拦截所有全屏请求
-        // Cocos Creator 引擎内部会自动尝试 requestFullscreen，
-        // 这在公网环境下会因为脱离用户手势上下文而被浏览器拒绝
-        // 通过全局 monkey-patch 彻底禁止任何全屏请求
+        // 拦截所有全屏请求(公网环境下脱离用户手势会被浏览器拒绝)
         ScreenAdapter._blockFullscreenRequests();
 
         if (!cc.sys.isBrowser) {
             return;
         }
 
-        // 禁用引擎自动全屏
         try {
             cc.view.enableAutoFullScreen(false);
         } catch (e) {
@@ -115,16 +117,311 @@ export default class ScreenAdapter {
         ScreenAdapter._setupBrowserEnv();
         ScreenAdapter._setupAudioResumeOnInteraction();
 
-        // WebView 环境下，在引擎启动前就设置好初始 CSS 尺寸
-        // 防止引擎初始化时获取到 0x0 的窗口尺寸
+        // WebView 下提前设好 canvas 的显示样式，防止引擎初始化时读到 0x0
         if (ScreenAdapter._detectWebView()) {
             ScreenAdapter._preSetupWebViewCanvas();
         }
     }
 
     /**
+     * 场景 onLoad 阶段调用
+     */
+    init(): void {
+        if (this._bInited) {
+            // 后续场景加载: 只刷新容器样式
+            if (cc.sys.isBrowser) {
+                ScreenAdapter._adjustCanvas();
+            }
+            return;
+        }
+        this._bInited = true;
+
+        const bIsWebView = ScreenAdapter._detectWebView();
+
+        // WebView: FIXED_HEIGHT(保持高度 1080); 浏览器: FIXED_WIDTH(保持宽度 1920)
+        const ePolicy = bIsWebView
+            ? cc.ResolutionPolicy.FIXED_HEIGHT
+            : cc.ResolutionPolicy.FIXED_WIDTH;
+
+        cc.view.setDesignResolutionSize(
+            GlobalDef._nStandardScreenWidth,
+            GlobalDef._nStandardScreenHeight,
+            ePolicy
+        );
+
+        if (!cc.sys.isBrowser) {
+            return;
+        }
+
+        ScreenAdapter._adjustCanvas();
+
+        if (bIsWebView) {
+            // 关键: 关闭引擎自带的 resize 监听。
+            // 否则引擎内部 setFrameSize 与本类的回调/定时器互相触发，
+            // 在 TP 钱包等 WebView 中会造成死循环 (Maximum call stack size exceeded)
+            cc.view.resizeWithBrowserSize(false);
+            cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE);
+
+            ScreenAdapter._forceSetWebViewFrameSize();
+            ScreenAdapter._startWebViewSizeMonitor();
+            ScreenAdapter._addWindowResizeListener();
+
+            const oSize = ScreenAdapter._getPhysicalSize();
+            cc.log(`[ScreenAdapter] WebView 模式: FIXED_HEIGHT, frame=${oSize.width}x${oSize.height}`);
+        } else {
+            const oSize = ScreenAdapter._getPhysicalSize();
+            cc.view.setFrameSize(oSize.width, oSize.height);
+            cc.log(`[ScreenAdapter] 浏览器模式: FIXED_WIDTH, frame=${oSize.width}x${oSize.height}`);
+        }
+
+        // 统一的 resize 回调(引擎内部 setFrameSize 也会同步触发它)
+        cc.view.setResizeCallback(() => {
+            // 由我们主动 setFrameSize 引起的回调 -> 忽略，避免死循环
+            if (ScreenAdapter._bInResize || ScreenAdapter._bSizeMonitorStopped) {
+                return;
+            }
+            ScreenAdapter._adjustCanvas();
+            if (ScreenAdapter._detectWebView()) {
+                ScreenAdapter._forceSetWebViewFrameSize();
+            }
+        });
+
+        cc.game.on(cc.game.EVENT_SHOW, () => {
+            if (ScreenAdapter._bSizeMonitorStopped) {
+                return;
+            }
+            if (ScreenAdapter._detectWebView()) {
+                // 切回前台: 重新让引擎按当前尺寸判断是否需要旋转
+                ScreenAdapter._applyLandscapeOrientation();
+                ScreenAdapter._adjustCanvas();
+                ScreenAdapter._forceSetWebViewFrameSize();
+            }
+        });
+
+        cc.director.on(cc.Director.EVENT_AFTER_SCENE_LAUNCH, () => {
+            if (ScreenAdapter._bSizeMonitorStopped) {
+                return;
+            }
+            if (ScreenAdapter._detectWebView()) {
+                ScreenAdapter._applyLandscapeOrientation();
+                ScreenAdapter._adjustCanvas();
+                ScreenAdapter._forceSetWebViewFrameSize();
+            } else {
+                ScreenAdapter._adjustCanvas();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // 环境检测
+    // ------------------------------------------------------------------
+
+    private static _detectWebView(): boolean {
+        if (ScreenAdapter._bWebViewChecked) {
+            return ScreenAdapter._bIsInWebView;
+        }
+        if (typeof navigator === "undefined" || !navigator.userAgent) {
+            return false;
+        }
+
+        const strUA = navigator.userAgent.toLowerCase();
+        ScreenAdapter._bIsInWebView =
+            strUA.indexOf("wv") !== -1 ||
+            strUA.indexOf("webview") !== -1 ||
+            (strUA.indexOf("android") !== -1 && strUA.indexOf("browser") === -1) ||
+            (strUA.indexOf("iphone") !== -1 && strUA.indexOf("safari") === -1);
+        ScreenAdapter._bWebViewChecked = true;
+        return ScreenAdapter._bIsInWebView;
+    }
+
+    private static _getCanvas(): HTMLCanvasElement {
+        if (null == ScreenAdapter._oCanvas || !ScreenAdapter._oCanvas.isConnected) {
+            ScreenAdapter._oCanvas =
+                (document.getElementById("GameCanvas") as HTMLCanvasElement) ||
+                (document.querySelector("canvas") as HTMLCanvasElement);
+        }
+        return ScreenAdapter._oCanvas;
+    }
+
+    private static _getPhysicalSize(): { width: number, height: number } {
+        let nWidth = window.innerWidth;
+        let nHeight = window.innerHeight;
+        if (nWidth <= 0 || nHeight <= 0) {
+            nWidth = document.documentElement.clientWidth || screen.width;
+            nHeight = document.documentElement.clientHeight || screen.height;
+        }
+        return { width: nWidth, height: nHeight };
+    }
+
+    // ------------------------------------------------------------------
+    // 尺寸设置核心
+    // ------------------------------------------------------------------
+
+    /**
+     * 让引擎按当前帧尺寸重新判断是否需要旋转(CSS rotate 90deg)。
+     * setOrientation 可能同步触发 resize 回调，所以同样放在重入锁内。
+     */
+    private static _applyLandscapeOrientation(): void {
+        const bOld = ScreenAdapter._bInResize;
+        ScreenAdapter._bInResize = true;
+        try {
+            cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE);
+        } finally {
+            ScreenAdapter._bInResize = bOld;
+        }
+    }
+
+    /**
+     * 通过引擎 API 设置 WebView 帧尺寸
+     * @returns 是否真的应用了新尺寸
+     *
+     * 注意: 不手动改 canvas 的 width/height/transform。
+     * 竖屏 WebView 里，引擎会给容器加 rotate(90deg) 与 margin-left 来旋转横屏游戏，
+     * 手动覆盖会导致画面被推到屏幕外(只剩背景色)，也会让触摸坐标错位。
+     */
+    private static _forceSetWebViewFrameSize(): boolean {
+        if (ScreenAdapter._bSizeMonitorStopped) {
+            return false;
+        }
+        if (!ScreenAdapter._detectWebView()) {
+            return false;
+        }
+        // 重入保护
+        if (ScreenAdapter._bInResize) {
+            return false;
+        }
+
+        const oSize = ScreenAdapter._getPhysicalSize();
+        if (oSize.width <= 0 || oSize.height <= 0) {
+            cc.warn(`[ScreenAdapter] WebView 窗口尺寸异常: ${oSize.width}x${oSize.height}`);
+            return false;
+        }
+
+        // 去重: 尺寸没变就不再调用 setFrameSize，从源头切断循环
+        if (oSize.width === ScreenAdapter._nAppliedWidth && oSize.height === ScreenAdapter._nAppliedHeight) {
+            return false;
+        }
+        ScreenAdapter._nAppliedWidth = oSize.width;
+        ScreenAdapter._nAppliedHeight = oSize.height;
+
+        ScreenAdapter._bInResize = true;
+        try {
+            cc.view.setFrameSize(oSize.width, oSize.height);
+            // 引擎是按"调用 setOrientation 那一刻的帧尺寸"判断是否旋转的，
+            // 换了新尺寸后必须重新调用一次
+            cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE);
+        } finally {
+            ScreenAdapter._bInResize = false;
+        }
+
+        cc.log(`[ScreenAdapter] WebView 帧尺寸已设置: ${oSize.width}x${oSize.height}`);
+        return true;
+    }
+
+    /**
+     * WebView 初始加载时 innerWidth/innerHeight 可能为 0 或不稳定，
+     * 启动一个 5 秒的轮询(25 次 x 200ms)，确保最终拿到正确尺寸。
+     */
+    private static _startWebViewSizeMonitor(): void {
+        if (ScreenAdapter._bSizeMonitorStopped) {
+            return;
+        }
+        if (ScreenAdapter._nWebViewCheckTimer > 0) {
+            return;
+        }
+
+        ScreenAdapter._nWebViewCheckCount = 0;
+
+        ScreenAdapter._nWebViewCheckTimer = setInterval(() => {
+            ScreenAdapter._nWebViewCheckCount++;
+
+            // 内部已带去重，尺寸没变化时什么都不做
+            if (ScreenAdapter._forceSetWebViewFrameSize()) {
+                ScreenAdapter._adjustCanvas();
+            }
+
+            if (ScreenAdapter._nWebViewCheckCount >= 25) {
+                clearInterval(ScreenAdapter._nWebViewCheckTimer);
+                ScreenAdapter._nWebViewCheckTimer = 0;
+                cc.log("[ScreenAdapter] WebView 尺寸监测完成");
+            }
+        }, 200) as unknown as number;
+
+        cc.log("[ScreenAdapter] WebView 尺寸监测已启动");
+    }
+
+    /**
+     * 自己监听 window 的 resize / orientationchange，
+     * 用来替代被关闭的 resizeWithBrowserSize(运行中旋转手机、弹出键盘仍能适配)。
+     * 做了防抖，并走带去重的 _forceSetWebViewFrameSize，不会形成循环。
+     */
+    private static _addWindowResizeListener(): void {
+        if (null != ScreenAdapter._fnWindowResize || typeof window === "undefined") {
+            return;
+        }
+
+        ScreenAdapter._fnWindowResize = () => {
+            if (ScreenAdapter._bSizeMonitorStopped) {
+                return;
+            }
+            if (ScreenAdapter._nWindowResizeTimer > 0) {
+                clearTimeout(ScreenAdapter._nWindowResizeTimer);
+            }
+            // 防抖 + 等待旋转动画结束后尺寸稳定
+            ScreenAdapter._nWindowResizeTimer = setTimeout(() => {
+                ScreenAdapter._nWindowResizeTimer = 0;
+                if (ScreenAdapter._forceSetWebViewFrameSize()) {
+                    ScreenAdapter._adjustCanvas();
+                }
+            }, 150) as unknown as number;
+        };
+
+        window.addEventListener("resize", ScreenAdapter._fnWindowResize);
+        window.addEventListener("orientationchange", ScreenAdapter._fnWindowResize);
+    }
+
+    private static _removeWindowResizeListener(): void {
+        if (null != ScreenAdapter._fnWindowResize) {
+            window.removeEventListener("resize", ScreenAdapter._fnWindowResize);
+            window.removeEventListener("orientationchange", ScreenAdapter._fnWindowResize);
+            ScreenAdapter._fnWindowResize = null;
+        }
+        if (ScreenAdapter._nWindowResizeTimer > 0) {
+            clearTimeout(ScreenAdapter._nWindowResizeTimer);
+            ScreenAdapter._nWindowResizeTimer = 0;
+        }
+    }
+
+    /**
+     * 只设置背景色与基础显示样式。
+     * 容器的 width/height/margin/transform/overflow 一律不碰:
+     * 引擎旋转横屏游戏时依赖这些值，覆盖后画面会跑到屏幕外。
+     */
+    private static _adjustCanvas(): void {
+        if (ScreenAdapter._bSizeMonitorStopped) {
+            return;
+        }
+
+        const oCanvas = ScreenAdapter._getCanvas();
+        if (null == oCanvas) {
+            return;
+        }
+
+        const oParent = oCanvas.parentElement;
+        if (oParent) {
+            oParent.style.backgroundColor = "#000";
+        }
+
+        oCanvas.style.display = "block";
+        oCanvas.style.backgroundColor = "#000";
+    }
+
+    // ------------------------------------------------------------------
+    // 预设置 / 环境初始化
+    // ------------------------------------------------------------------
+
+    /**
      * 全局拦截 requestFullscreen，彻底禁止全屏请求
-     * 这是最可靠的方式，不受 cc.sys.isBrowser 或引擎版本影响
      */
     private static _blockFullscreenRequests(): void {
         if (typeof document === "undefined" || typeof HTMLElement === "undefined") {
@@ -133,36 +430,23 @@ export default class ScreenAdapter {
 
         const oProto = HTMLElement.prototype as any;
 
-        // 保存原始方法
-        const _origRequestFullscreen = oProto.requestFullscreen;
-        const _origWebkitRequestFullscreen = oProto.webkitRequestFullscreen;
-        const _origMsRequestFullscreen = oProto.msRequestFullscreen;
-
-        // 拦截 requestFullscreen
-        if (_origRequestFullscreen) {
+        if (oProto.requestFullscreen) {
             oProto.requestFullscreen = function () {
                 cc.log("[ScreenAdapter] 已拦截 requestFullscreen 调用");
                 return Promise.reject(new Error("Fullscreen disabled"));
             };
         }
-
-        // 拦截 webkitRequestFullscreen
-        if (_origWebkitRequestFullscreen) {
+        if (oProto.webkitRequestFullscreen) {
             oProto.webkitRequestFullscreen = function () {
                 cc.log("[ScreenAdapter] 已拦截 webkitRequestFullscreen 调用");
             };
         }
-
-        // 拦截 msRequestFullscreen
-        if (_origMsRequestFullscreen) {
+        if (oProto.msRequestFullscreen) {
             oProto.msRequestFullscreen = function () {
                 cc.log("[ScreenAdapter] 已拦截 msRequestFullscreen 调用");
             };
         }
-
-        // 同时拦截 exitFullscreen（防止引擎异常退出全屏逻辑）
-        const _origExitFullscreen = (document as any).exitFullscreen;
-        if (_origExitFullscreen) {
+        if ((document as any).exitFullscreen) {
             (document as any).exitFullscreen = function () {
                 cc.log("[ScreenAdapter] 已拦截 exitFullscreen 调用");
                 return Promise.reject(new Error("Fullscreen disabled"));
@@ -173,50 +457,24 @@ export default class ScreenAdapter {
     }
 
     /**
-     * 在引擎启动前预设置 WebView 中 Canvas 的 CSS 尺寸
-     * 这是解决 WebView 黑屏问题的关键：
-     * Cocos Creator 引擎在初始化时会读取 canvas 的显示尺寸，
-     * 如果此时 canvas 没有正确的 CSS 尺寸，引擎会将其设置为 0，
-     * 导致后续的渲染都基于 0 尺寸进行，最终黑屏。
+     * 引擎启动前预设置 WebView 中 canvas 的显示样式，
+     * 防止引擎初始化时读到 0x0 导致黑屏。
+     * 不设置 width/height，尺寸交给引擎。
      */
     private static _preSetupWebViewCanvas(): void {
-        // 立即设置 body 和 html 的尺寸
-        let nWidth = window.innerWidth || document.documentElement.clientWidth || screen.width;
-        let nHeight = window.innerHeight || document.documentElement.clientHeight || screen.height;
-
-        if (nWidth <= 0 || nHeight <= 0) {
-            // 如果还是 0，使用屏幕尺寸作为后备
-            nWidth = screen.width;
-            nHeight = screen.height;
-        }
-
-        cc.log(`[ScreenAdapter] WebView 预设置 Canvas 尺寸: ${nWidth}x${nHeight}`);
-
-        // 使用 requestAnimationFrame 确保在 DOM 准备好后设置
-        let fnSetup = () => {
-            let oCanvas = document.getElementById("GameCanvas") as HTMLCanvasElement;
-            if (null == oCanvas) {
-                oCanvas = document.querySelector("canvas") as HTMLCanvasElement;
-            }
-
+        const fnSetup = () => {
+            const oCanvas = ScreenAdapter._getCanvas();
             if (null != oCanvas) {
-                // 关键：设置 Canvas 的 CSS 显示尺寸（不修改物理尺寸）
-                oCanvas.style.width = nWidth + "px";
-                oCanvas.style.height = nHeight + "px";
                 oCanvas.style.display = "block";
                 oCanvas.style.position = "absolute";
                 oCanvas.style.left = "0";
                 oCanvas.style.top = "0";
                 oCanvas.style.backgroundColor = "#000";
-
-                cc.log(`[ScreenAdapter] WebView Canvas CSS 尺寸已设置: ${nWidth}x${nHeight}`);
             }
         };
 
-        // 立即执行一次
         fnSetup();
-
-        // 使用 setTimeout 确保 DOM 完全加载后再执行
+        // DOM 可能尚未完全就绪，延后再执行两次
         setTimeout(fnSetup, 100);
         setTimeout(fnSetup, 300);
     }
@@ -226,7 +484,7 @@ export default class ScreenAdapter {
             return;
         }
 
-        let fnResumeAudio = () => {
+        const fnResumeAudio = () => {
             if (ScreenAdapter._bAudioResumed) {
                 return;
             }
@@ -235,18 +493,18 @@ export default class ScreenAdapter {
             cc.audioEngine.resumeAll();
 
             if (cc.sys.isBrowser) {
-                let oAudioContext = (cc.audioEngine as any)._audioContext;
-                if (oAudioContext && oAudioContext.state === 'suspended') {
+                const oAudioContext = (cc.audioEngine as any)._audioContext;
+                if (oAudioContext && oAudioContext.state === "suspended") {
                     oAudioContext.resume().catch(() => {});
                 }
             }
 
-            document.removeEventListener('click', fnResumeAudio);
-            document.removeEventListener('touchstart', fnResumeAudio);
+            document.removeEventListener("click", fnResumeAudio);
+            document.removeEventListener("touchstart", fnResumeAudio);
         };
 
-        document.addEventListener('click', fnResumeAudio);
-        document.addEventListener('touchstart', fnResumeAudio);
+        document.addEventListener("click", fnResumeAudio);
+        document.addEventListener("touchstart", fnResumeAudio);
     }
 
     private static _setupViewportMeta(): void {
@@ -261,18 +519,19 @@ export default class ScreenAdapter {
 
     private static _setupBrowserEnv(): void {
         if (null != document.body) {
-            document.body.style.margin = "0";
-            document.body.style.padding = "0";
-            document.body.style.overflow = "hidden";
-            document.body.style.width = "100%";
-            document.body.style.height = "100%";
-            document.body.style.backgroundColor = "#000";
-            document.body.style.position = "fixed";
-            document.body.style.left = "0";
-            document.body.style.top = "0";
+            const oStyle = document.body.style;
+            oStyle.margin = "0";
+            oStyle.padding = "0";
+            oStyle.overflow = "hidden";
+            oStyle.width = "100%";
+            oStyle.height = "100%";
+            oStyle.backgroundColor = "#000";
+            oStyle.position = "fixed";
+            oStyle.left = "0";
+            oStyle.top = "0";
         }
 
-        let oHtml = document.documentElement;
+        const oHtml = document.documentElement;
         if (null != oHtml) {
             oHtml.style.margin = "0";
             oHtml.style.padding = "0";
@@ -280,271 +539,6 @@ export default class ScreenAdapter {
             oHtml.style.width = "100%";
             oHtml.style.height = "100%";
             oHtml.style.backgroundColor = "#000";
-        }
-    }
-
-    init(): void {
-        if (this._bInited) {
-            // 后续场景加载：WebView 和浏览器都调整 Canvas
-            if (cc.sys.isBrowser) {
-                ScreenAdapter._adjustCanvas();
-            }
-            return;
-        }
-
-        this._bInited = true;
-
-        let bIsWebView = ScreenAdapter._detectWebView();
-
-        // WebView 使用 FIXED_HEIGHT 策略配合横屏适配
-        // 浏览器使用 FIXED_WIDTH 策略
-        let ePolicy = bIsWebView
-            ? cc.ResolutionPolicy.FIXED_HEIGHT
-            : cc.ResolutionPolicy.FIXED_WIDTH;
-
-        cc.view.setDesignResolutionSize(
-            GlobalDef._nStandardScreenWidth,
-            GlobalDef._nStandardScreenHeight,
-            ePolicy
-        );
-
-        if (cc.sys.isBrowser) {
-            // 先调整 Canvas CSS 尺寸
-            ScreenAdapter._adjustCanvas();
-
-            if (bIsWebView) {
-                // WebView: 设置横屏方向 + 启用 resizeWithBrowserSize
-                cc.view.resizeWithBrowserSize(true);
-                cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE);
-
-                // 通过引擎 API 强制设置帧尺寸
-                ScreenAdapter._forceSetWebViewFrameSize();
-
-                // 启动 WebView 尺寸监测循环（持续 5 秒）
-                ScreenAdapter._startWebViewSizeMonitor();
-            } else {
-                // 普通浏览器: 直接使用窗口尺寸
-                let nWidth = window.innerWidth;
-                let nHeight = window.innerHeight;
-                cc.view.setFrameSize(nWidth, nHeight);
-            }
-
-            // 统一的 resize 回调
-            cc.view.setResizeCallback(() => {
-                ScreenAdapter._adjustCanvas();
-                if (ScreenAdapter._detectWebView()) {
-                    ScreenAdapter._forceSetWebViewFrameSize();
-                }
-            });
-
-            cc.game.on(cc.game.EVENT_SHOW, () => {
-                // 尺寸检测已停止时跳过所有尺寸调整
-                if (ScreenAdapter._bSizeMonitorStopped) {
-                    return;
-                }
-                if (cc.sys.isBrowser) {
-                    if (ScreenAdapter._detectWebView()) {
-                        cc.view.resizeWithBrowserSize(true);
-                        cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE);
-                        ScreenAdapter._adjustCanvas();
-                        ScreenAdapter._forceSetWebViewFrameSize();
-                    }
-                }
-            });
-
-            cc.director.on(cc.Director.EVENT_AFTER_SCENE_LAUNCH, () => {
-                // 尺寸检测已停止时跳过所有尺寸调整
-                if (ScreenAdapter._bSizeMonitorStopped) {
-                    return;
-                }
-                if (ScreenAdapter._detectWebView()) {
-                    cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE);
-                    // 场景切换后也要调整 Canvas，防止尺寸丢失
-                    ScreenAdapter._adjustCanvas();
-                    ScreenAdapter._forceSetWebViewFrameSize();
-                } else {
-                    ScreenAdapter._adjustCanvas();
-                }
-            });
-        }
-    }
-
-    /**
-     * 强制通过引擎 API 设置 WebView 的帧尺寸
-     * 使用 cc.view.setFrameSize() 而不是直接修改 canvas.width/height
-     * 因为后者会清空 Canvas 内容并破坏引擎渲染状态
-     */
-    private static _forceSetWebViewFrameSize(): void {
-        // 尺寸检测已停止时跳过所有尺寸调整
-        if (ScreenAdapter._bSizeMonitorStopped) {
-            return;
-        }
-
-        if (!ScreenAdapter._detectWebView()) {
-            return;
-        }
-
-        let nWidth = window.innerWidth;
-        let nHeight = window.innerHeight;
-
-        // 获取后备尺寸
-        if (nWidth <= 0 || nHeight <= 0) {
-            nWidth = document.documentElement.clientWidth || screen.width;
-            nHeight = document.documentElement.clientHeight || screen.height;
-        }
-
-        if (nWidth <= 0 || nHeight <= 0) {
-            cc.warn(`[ScreenAdapter] WebView 窗口尺寸异常: ${nWidth}x${nHeight}`);
-            return;
-        }
-
-        // 关键修复：通过引擎 API 设置帧尺寸
-        // 这会让引擎重新计算渲染区域，但不会清空 Canvas 内容
-        cc.view.setFrameSize(nWidth, nHeight);
-
-        // 同时更新 CSS 尺寸
-        ScreenAdapter._updateCanvasCSSSize(nWidth, nHeight);
-
-        cc.log(`[ScreenAdapter] WebView 帧尺寸已设置: ${nWidth}x${nHeight}`);
-    }
-
-    /**
-     * 更新 Canvas 的 CSS 显示尺寸
-     * 注意：只修改 CSS 尺寸，不修改物理尺寸（canvas.width/height）
-     * 因为修改物理尺寸会清空 Canvas 内容
-     */
-    private static _updateCanvasCSSSize(nWidth: number, nHeight: number): void {
-        let oCanvas = document.getElementById("GameCanvas") as HTMLCanvasElement;
-        if (null == oCanvas) {
-            oCanvas = document.querySelector("canvas") as HTMLCanvasElement;
-        }
-
-        if (null == oCanvas) {
-            return;
-        }
-
-        // 只设置 CSS 尺寸，保持物理尺寸不变
-        oCanvas.style.width = nWidth + "px";
-        oCanvas.style.height = nHeight + "px";
-        oCanvas.style.display = "block";
-        oCanvas.style.position = "absolute";
-        oCanvas.style.left = "0";
-        oCanvas.style.top = "0";
-    }
-
-    /**
-     * 启动 WebView 尺寸监测循环
-     * 持续监测窗口尺寸变化，及时修正 Canvas 尺寸
-     * 这是解决 WebView 黑屏问题的核心机制：
-     * WebView 初始加载时 window.innerWidth/innerHeight 可能为 0，
-     * 或者引擎的 resizeWithBrowserSize 没有正确触发，
-     * 通过定时检查可以确保 Canvas 最终获得正确的尺寸
-     */
-    private static _startWebViewSizeMonitor(): void {
-        // 尺寸检测已停止时不启动监测
-        if (ScreenAdapter._bSizeMonitorStopped) {
-            return;
-        }
-
-        if (ScreenAdapter._nWebViewCheckTimer > 0) {
-            return;
-        }
-
-        ScreenAdapter._nWebViewCheckCount = 0;
-        ScreenAdapter._nLastWidth = 0;
-        ScreenAdapter._nLastHeight = 0;
-
-        // 每 200ms 检查一次，持续 5 秒（25 次）
-        ScreenAdapter._nWebViewCheckTimer = setInterval(() => {
-            ScreenAdapter._nWebViewCheckCount++;
-
-            let nWidth = window.innerWidth;
-            let nHeight = window.innerHeight;
-
-            // 获取后备尺寸
-            if (nWidth <= 0 || nHeight <= 0) {
-                nWidth = document.documentElement.clientWidth || screen.width;
-                nHeight = document.documentElement.clientHeight || screen.height;
-            }
-
-            if (nWidth > 0 && nHeight > 0) {
-                // 只有当尺寸有效且与上次不同时才更新
-                if (nWidth !== ScreenAdapter._nLastWidth || nHeight !== ScreenAdapter._nLastHeight) {
-                    cc.log(`[ScreenAdapter] WebView 尺寸监测: ${nWidth}x${nHeight} (第 ${ScreenAdapter._nWebViewCheckCount} 次)`);
-                    ScreenAdapter._forceSetWebViewFrameSize();
-                    ScreenAdapter._adjustCanvas();
-                    ScreenAdapter._nLastWidth = nWidth;
-                    ScreenAdapter._nLastHeight = nHeight;
-                }
-            }
-
-            // 5 秒后停止监测
-            if (ScreenAdapter._nWebViewCheckCount >= 25) {
-                clearInterval(ScreenAdapter._nWebViewCheckTimer);
-                ScreenAdapter._nWebViewCheckTimer = 0;
-                cc.log("[ScreenAdapter] WebView 尺寸监测完成");
-            }
-        }, 1000) as unknown as number;
-
-        cc.log("[ScreenAdapter] WebView 尺寸监测已启动");
-    }
-
-    private static _adjustCanvas(): void {
-        // 尺寸检测已停止时跳过所有尺寸调整
-        if (ScreenAdapter._bSizeMonitorStopped) {
-            return;
-        }
-
-        let oCanvas = document.getElementById("GameCanvas") as HTMLCanvasElement;
-        if (null == oCanvas) {
-            oCanvas = document.querySelector("canvas") as HTMLCanvasElement;
-        }
-
-        if (null == oCanvas) {
-            return;
-        }
-
-        let oParent = oCanvas.parentElement;
-        if (oParent) {
-            oParent.style.position = "fixed";
-            oParent.style.left = "0";
-            oParent.style.top = "0";
-            oParent.style.width = "100%";
-            oParent.style.height = "100%";
-            oParent.style.overflow = "hidden";
-            oParent.style.backgroundColor = "#000";
-            oParent.style.margin = "0";
-            oParent.style.padding = "0";
-        }
-
-        // 获取当前窗口尺寸
-        let nWidth = window.innerWidth;
-        let nHeight = window.innerHeight;
-
-        // 获取后备尺寸
-        if (nWidth <= 0 || nHeight <= 0) {
-            nWidth = document.documentElement.clientWidth || screen.width;
-            nHeight = document.documentElement.clientHeight || screen.height;
-        }
-
-        // 统一的 Canvas CSS 设置（WebView 和浏览器都使用相同逻辑）
-        // 重要：不修改 canvas.width/height（物理尺寸），只修改 CSS 尺寸
-        // 因为修改物理尺寸会清空 Canvas 内容，破坏引擎渲染
-        oCanvas.style.display = "block";
-        oCanvas.style.backgroundColor = "#000";
-        oCanvas.style.zIndex = "1";
-        oCanvas.style.margin = "0";
-        oCanvas.style.padding = "0";
-        oCanvas.style.transform = "";
-        oCanvas.style.transformOrigin = "";
-        oCanvas.style.position = "absolute";
-        oCanvas.style.left = "0";
-        oCanvas.style.top = "0";
-
-        // 设置 CSS 尺寸（只影响显示大小，不影响渲染分辨率）
-        if (nWidth > 0 && nHeight > 0) {
-            oCanvas.style.width = nWidth + "px";
-            oCanvas.style.height = nHeight + "px";
         }
     }
 }
