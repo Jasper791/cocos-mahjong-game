@@ -2438,7 +2438,7 @@
     "node": {
       "__id__": 49
     },
-    "_enabled": true,
+    "_enabled": false,
     "editBox": {
       "__id__": 62
     },
@@ -8894,9 +8894,7 @@
     "root": {
       "__id__": 233
     },
-    "asset": {
-      "__uuid__": "7906744b-6341-4bd1-8b1d-386fca73af0b"
-    },
+    "asset": null,
     "fileId": "60H+tqKBpOCJwMqTzJ30h4",
     "sync": false
   },
@@ -9001,9 +8999,7 @@
     "root": {
       "__id__": 233
     },
-    "asset": {
-      "__uuid__": "7906744b-6341-4bd1-8b1d-386fca73af0b"
-    },
+    "asset": null,
     "fileId": "00+FCMRfZBWZdkodDno0GA",
     "sync": false
   },
@@ -9086,9 +9082,7 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_spriteFrame": {
-      "__uuid__": "22384fd3-3bac-4a8a-993f-1affa30296d1"
-    },
+    "_spriteFrame": null,
     "_type": 0,
     "_sizeMode": 0,
     "_fillType": 0,
@@ -9108,9 +9102,7 @@
     "root": {
       "__id__": 233
     },
-    "asset": {
-      "__uuid__": "7906744b-6341-4bd1-8b1d-386fca73af0b"
-    },
+    "asset": null,
     "fileId": "f8c4JnptJM6qRV+cuJSBC9",
     "sync": false
   },
@@ -9162,9 +9154,7 @@
     "root": {
       "__id__": 233
     },
-    "asset": {
-      "__uuid__": "7906744b-6341-4bd1-8b1d-386fca73af0b"
-    },
+    "asset": null,
     "fileId": "7cCmsGzW5Kba3IJTY9Rq6L",
     "sync": false
   },
