@@ -80,6 +80,73 @@ export default class MsgBus {
      */
     _nPingTimeoutCount: number = 0;
 
+    // ==================== 【新增】断线重连相关 ====================
+
+    /**
+     * 【新增】是否启用自动重连 (默认启用)
+     * 如需保持旧行为 (完全由外部驱动重连), 可调用 setAutoReconnect(false) 关闭
+     */
+    _bAutoReconnect: boolean = true;
+
+    /**
+     * 【新增】主动关闭标志
+     * destroyConnection() 是业务主动销毁连接, 此时不应触发自动重连,
+     * 否则会与外部随后调用的 tryInit() 冲突
+     */
+    _bManualClose: boolean = false;
+
+    /**
+     * 【新增】当前已连续重连的次数 (连接成功后清零)
+     * 注意: 与 _nConnTryCount 相互独立, 不影响原有 getConnTryCount() 的语义
+     */
+    _nReconnCount: number = 0;
+
+    /**
+     * 【新增】重连定时器 Id (0 = 没有待执行的重连)
+     */
+    _nReconnTimerId: number = 0;
+
+    /**
+     * 【新增】首次重连等待时间 (毫秒)
+     */
+    static readonly RECONNECT_BASE_DELAY_MS: number = 1000;
+
+    /**
+     * 【新增】重连等待时间上限 (毫秒)
+     */
+    static readonly RECONNECT_MAX_DELAY_MS: number = 30000;
+
+    /**
+     * 【新增】最大连续重连次数, 超过后放弃并触发 onReconnectFailed
+     */
+    static readonly RECONNECT_MAX_COUNT: number = 10;
+
+    /**
+     * 【新增】收到这些关闭码时不重连 (例如被服务器踢下线)
+     * 默认为空, 即任何非主动关闭都会重连; 可按服务端约定追加, 如 [1008]
+     */
+    _arrNoReconnectCloseCodes: number[] = [];
+
+    /**
+     * 【新增】开始重连前的回调 (可选, 用于 UI 提示 "重连中...")
+     * 
+     * @param nCount 当前第几次重连 (从 1 开始)
+     * @param nMaxCount 最大重连次数
+     * @param nDelayMs 本次重连前的等待时间 (毫秒)
+     */
+    onReconnecting: (nCount: number, nMaxCount: number, nDelayMs: number) => void = null;
+
+    /**
+     * 【新增】重连成功回调 (可选)
+     * 注意: 重连成功后, 旧连接上未返回的请求回调不会自动重发, 业务层需要自行恢复 (如重新登录 / 拉取数据)
+     */
+    onReconnected: () => void = null;
+
+    /**
+     * 【新增】重连次数用尽仍未成功的回调 (可选)
+     */
+    onReconnectFailed: () => void = null;
+
     /**
      * 类默认构造器
      */
@@ -116,6 +183,103 @@ export default class MsgBus {
     }
 
     /**
+     * 【新增】开启 / 关闭自动重连
+     * 
+     * @param bVal true = 开启, false = 关闭 (同时取消待执行的重连)
+     */
+    setAutoReconnect(bVal: boolean): MsgBus {
+        this._bAutoReconnect = bVal;
+
+        if (!bVal) {
+            this._clearReconnectTimer();
+            this._nReconnCount = 0;
+        }
+
+        return this;
+    }
+
+    /**
+     * 【新增】清除重连定时器
+     */
+    private _clearReconnectTimer(): void {
+        if (this._nReconnTimerId) {
+            clearTimeout(this._nReconnTimerId);
+            this._nReconnTimerId = 0;
+        }
+    }
+
+    /**
+     * 【新增】计算本次重连等待时间 (指数退避 + 随机抖动, 避免大量客户端同时重连)
+     * 
+     * @param nCount 第几次重连 (从 1 开始)
+     */
+    private _calcReconnectDelay(nCount: number): number {
+        const nExp = Math.min(MsgBus.RECONNECT_BASE_DELAY_MS * Math.pow(2, nCount - 1), MsgBus.RECONNECT_MAX_DELAY_MS);
+        const nJitter = Math.floor(Math.random() * nExp * 0.3);
+        return Math.min(nExp + nJitter, MsgBus.RECONNECT_MAX_DELAY_MS);
+    }
+
+    /**
+     * 【新增】安排一次自动重连
+     * 内部做了多重保护, 可在 onerror / onclose 等多处安全地重复调用
+     * 
+     * @param strReason 触发原因 (仅用于日志)
+     */
+    private _scheduleReconnect(strReason: string): void {
+        // 未启用 / 主动关闭 / 已经有待执行的重连 => 不处理
+        if (!this._bAutoReconnect || this._bManualClose || this._nReconnTimerId) {
+            return;
+        }
+
+        // 已经有可用连接或正在连接 => 不需要重连
+        if (this._bConnecting ||
+            (this._oWebSocket != null && this._oWebSocket.readyState <= 1)) {
+            return;
+        }
+
+        // 重连次数用尽
+        if (this._nReconnCount >= MsgBus.RECONNECT_MAX_COUNT) {
+            cc.error(`[MsgBus] 重连次数已用尽 (${MsgBus.RECONNECT_MAX_COUNT} 次), 放弃重连`);
+            // 清零, 后续外部再次调用 tryInit 失败时可重新开始新一轮重连
+            this._nReconnCount = 0;
+
+            if ("function" == typeof(this.onReconnectFailed)) {
+                try {
+                    this.onReconnectFailed();
+                } catch (e) {
+                    cc.error("[MsgBus] onReconnectFailed 回调异常:", e);
+                }
+            }
+            return;
+        }
+
+        const nCount = ++this._nReconnCount;
+        const nDelayMs = this._calcReconnectDelay(nCount);
+
+        cc.warn(`[MsgBus] ${nDelayMs}ms 后进行第 ${nCount}/${MsgBus.RECONNECT_MAX_COUNT} 次重连, reason = ${strReason}`);
+
+        if ("function" == typeof(this.onReconnecting)) {
+            try {
+                this.onReconnecting(nCount, MsgBus.RECONNECT_MAX_COUNT, nDelayMs);
+            } catch (e) {
+                cc.error("[MsgBus] onReconnecting 回调异常:", e);
+            }
+        }
+
+        this._nReconnTimerId = setTimeout(() => {
+            this._nReconnTimerId = 0;
+
+            // 定时器触发时再次确认, 期间可能已被关闭或外部已重连成功
+            if (!this._bAutoReconnect || this._bManualClose) {
+                return;
+            }
+
+            // 复用原有的 tryInit, 内部已有防重复创建连接的保护
+            this.tryInit();
+        }, nDelayMs) as any;
+    }
+
+    /**
      * 是否已经准备好
      * 
      * @return true = 已经准备好 (WebSocket 已连接或正在连接中), false = 完全未连接
@@ -142,6 +306,12 @@ export default class MsgBus {
      * 强制销毁连接（用于检测到半开连接时）
      */
     destroyConnection(): void {
+        // 【新增】主动销毁: 标记为主动关闭, 取消待执行的重连, 重置重连计数
+        // 这样 close() 触发的 onclose / onerror 不会再启动自动重连
+        this._bManualClose = true;
+        this._clearReconnectTimer();
+        this._nReconnCount = 0;
+
         if (this._oWebSocket != null) {
             try {
                 // 如果还在连接中或已连接，强制关闭
@@ -225,6 +395,12 @@ export default class MsgBus {
         }
 
         this._bConnecting = true;
+
+        // 【新增】开始新连接: 取消待执行的自动重连 (避免与外部主动调用 tryInit 重复建连),
+        // 并清除主动关闭标志 (之后连接再异常断开, 仍可自动重连)
+        this._clearReconnectTimer();
+        this._bManualClose = false;
+
         // 递增代际，用于防止旧连接回调破坏新连接状态
         const nCurrEpoch = ++this._nConnEpoch;
 
@@ -262,6 +438,20 @@ export default class MsgBus {
                 // 重置心跳状态
                 SELF._nLastPongTime = Date.now();
                 SELF._nPingTimeoutCount = 0;
+
+                // 【新增】重连成功处理: 清零重连计数, 并通知业务层
+                const bIsReconnect = SELF._nReconnCount > 0;
+                SELF._nReconnCount = 0;
+                if (bIsReconnect) {
+                    cc.log("[MsgBus] 重连成功");
+                    if ("function" == typeof(SELF.onReconnected)) {
+                        try {
+                            SELF.onReconnected();
+                        } catch (e) {
+                            cc.error("[MsgBus] onReconnected 回调异常:", e);
+                        }
+                    }
+                }
 
                 // 触发所有等待就绪的回调
                 if (SELF._arrReadyCallbacks.length > 0) {
@@ -307,6 +497,9 @@ export default class MsgBus {
                     "function" == typeof(oFuture["onError"])) {
                     oFuture["onError"]();
                 }
+
+                // 【新增】连接出错, 安排自动重连 (放在原有逻辑之后, 不影响原有流程)
+                SELF._scheduleReconnect("onerror");
             };
 
             // close
@@ -327,6 +520,14 @@ export default class MsgBus {
                     cc.log(`[MsgBus] 连接关闭，清理 ${SELF._arrReadyCallbacks.length} 个等待回调`);
                     SELF._arrReadyCallbacks = [];
                 }
+
+                // 【新增】连接断开, 安排自动重连 (放在原有逻辑之后, 不影响原有流程)
+                // 收到 "不重连关闭码" 时跳过 (如被服务器踢下线)
+                if (SELF._arrNoReconnectCloseCodes.indexOf(oEvent.code) >= 0) {
+                    cc.warn(`[MsgBus.onclose] 关闭码 ${oEvent.code} 在不重连列表中, 不自动重连`);
+                    return;
+                }
+                SELF._scheduleReconnect(`onclose code = ${oEvent.code}`);
             }
 
             // message
@@ -351,6 +552,9 @@ export default class MsgBus {
         } catch (oError) {
             cc.error(`创建 WebSocket 异常, serverAddr = ${strServerAddr}, error = ${oError.message}`);
             this._bConnecting = false;
+
+            // 【新增】创建 WebSocket 失败 (如地址非法 / 环境异常), 安排自动重连
+            this._scheduleReconnect("创建 WebSocket 异常");
             return null;
         }
 
@@ -409,6 +613,9 @@ export default class MsgBus {
             cc.error(`[MsgBus.sendMsg] WebSocket.send 异常, msgCode = ${nMsgCode}, error = ${oError.message}`);
             // 发送异常时清除 WebSocket 引用，触发重连
             this._oWebSocket = null;
+
+            // 【新增】发送异常, 安排自动重连
+            this._scheduleReconnect("send 异常");
         }
     }
 
