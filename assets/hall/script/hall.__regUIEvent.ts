@@ -22,6 +22,7 @@ import SceneXLoader from "../../comm/script/SceneXLoader";
 import UserData from "../../bizdata/script/UserData";
 import { Web3WalletManager } from "../../comm/script/Web3WalletManager";
 import { mod_hallServerProtocol } from "./msg/hall.AllMsg";
+import { LoadingManager } from "../../resources/components/scripts/Loading/LoadingManager";
 
 // @const
 const LOCAL_STORAGE_KEY_GAME_PRESETTING: string = "rzf8Tvgi5F4N4WNGnkvQnQEL_GamePreSetting_";
@@ -285,6 +286,7 @@ export function __regUIEvent(SELF: HallScene): void {
                     // 服务端不会发送 JoinRoomResult, 因此 JoinRoomResultHandler 不会被调用.
                     // 此时 "加入" 按钮处于禁用状态, 需要重新启用, 让玩家可以修改房间号重试.
                     setOnErrorHintCallback(() => {
+                         LoadingManager.hide();
                         JoinRoomResultHandler.reEnableJoinRoomDialog();
                     });
 
@@ -338,6 +340,7 @@ export function __regUIEvent(SELF: HallScene): void {
                                     oDialogNode["_bJoining"] &&
                                     oDialogNode["_nJoinToken"] === nToken) {
                                     showJoinHint("房间不存在或暂时无法加入，请核对房间号");
+                                    LoadingManager.hide();
                                     JoinRoomResultHandler.reEnableJoinRoomDialog();
                                 }
                             }, JOIN_ROOM_TIMEOUT_SEC);

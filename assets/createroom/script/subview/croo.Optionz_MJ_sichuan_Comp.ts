@@ -9,6 +9,73 @@ const KEY_PAYMENT_WAY = 1002;
 const KEY_MAX_PLAYER  = 1003;
 const KEY_MAX_ROUND   = 1004;
 
+// 玩法选项 key 范围(对应 ruleMap.wangfa 的 2001 ~ 2016)
+const KEY_WANFA_MIN = 2001;
+const KEY_WANFA_MAX = 2016;
+
+// 互斥组:同组里只能选一个(按需修改,不需要可置空数组)
+const WANFA_EXCLUSIVE_GROUPS: number[][] = [
+    [2001, 2002],   // 血战到底 / 血流成河
+    [2010, 2011],   // 16番封顶 / 64番封顶
+];
+
+const ruleMap = {
+   wangfa:[{
+    value:2001,
+    label:'血战到底'
+   },{
+    value:2002,
+    label:'血流成河'
+   },{
+    value:2003,
+    label:'换三张'
+   },{
+    value:2004,
+    label:'刮风下雨'
+   },
+   {
+    value:2005,
+    label:'一炮多响'
+   },
+   {
+    value:2006,
+    label:'不荒庄'
+   },
+   {
+    value:2007,
+    label:'查花猪'
+   },
+   {
+    value:2008,
+    label:'自摸加番'
+   },{
+    value:2009,
+    label:'杠上开花'
+   },{
+    value:2010,
+    label:'16番封顶'
+   },{
+    value:2011,
+    label:'64番封顶'
+   },{
+    value:2012,
+    label:'飘分'
+   },{
+    value:2013,
+    label:'七小对'
+   },{
+    value:2014,
+    label:'清一色'
+   },{
+    value:2015,
+    label:'大对对'
+   },{
+    value:2016,
+    label:'金钩钓'
+   }
+]
+}
+
 const MAX_ROUND_CONFIG: { [strKey: string]: Array<{ maxRound : number, desc: string, }> } = {
     "0/4": [
         { maxRound: 4, desc: "4局(房卡x4)0", }, 
@@ -93,6 +160,40 @@ export default class Optionz_MJ_sichuan_Comp extends cc.Component {
                 .string = oRoundConf.desc;
         }
     }
+
+    /**
+     * 玩法选项(2001 ~ 2016)toggle 回调
+     */
+    onWanFaToggle(oComp: RuleKeyAndValComp): void {
+        if (!cc.isValid(this) || !cc.isValid(oComp) || !cc.isValid(oComp.node)) {
+            return;
+        }
+
+        let bChecked = oComp.getComponent(cc.Toggle).isChecked;
+        cc.log(`玩法 ${oComp._nKey} => ${bChecked}`);
+
+        // 只在选中时处理互斥
+        if (!bChecked) {
+            return;
+        }
+
+        for (let arrGroup of WANFA_EXCLUSIVE_GROUPS) {
+            if (arrGroup.indexOf(oComp._nKey) < 0) {
+                continue;
+            }
+
+            for (let oOther of this.getComponentsInChildren(RuleKeyAndValComp)) {
+                if (oOther === oComp || 
+                    !cc.isValid(oOther) || 
+                    arrGroup.indexOf(oOther._nKey) < 0) {
+                    continue;
+                }
+
+                // 直接设置 isChecked 不会再触发 "toggle" 事件,不会死循环
+                oOther.getComponent(cc.Toggle).isChecked = false;
+            }
+        }
+    }
 }
 
 ///////////////////////////////////////////////////////////////////////
@@ -105,12 +206,19 @@ function __regUIEvent(SELF: Optionz_MJ_sichuan_Comp): void {
     let oCustomCompArray = SELF.getComponentsInChildren(RuleKeyAndValComp);
 
     for (let oCustomComp of oCustomCompArray) {
-        if (KEY_PAYMENT_WAY != oCustomComp._nKey) {
+        // 付费方式:切换后刷新局数描述
+        if (KEY_PAYMENT_WAY == oCustomComp._nKey) {
+            oCustomComp.node.on("toggle", () => {
+                SELF.changeMaxRoundDesc();
+            });
             continue;
         }
 
-        oCustomComp.node.on("toggle", () => {
-            SELF.changeMaxRoundDesc();
-        });
+        // 玩法选项:2001 ~ 2016 全部注册
+        if (oCustomComp._nKey >= KEY_WANFA_MIN && oCustomComp._nKey <= KEY_WANFA_MAX) {
+            oCustomComp.node.on("toggle", () => {
+                SELF.onWanFaToggle(oCustomComp);
+            });
+        }
     }
 }
