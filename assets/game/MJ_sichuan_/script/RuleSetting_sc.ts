@@ -24,33 +24,33 @@ const SI_CHUAN_RULE_KEY = {
     KEY_PLAY_METHOD_XUE_LIU_CHENG_HE: 2002,
 
     // ↓ 以下玩法暂未开放, 等预制体配好 Key 后再核对这里的数值
-    /** 换三张 */
+    /** 换三张 2003*/
     KEY_PLAY_METHOD_HUAN_SAN_ZHANG: 2003,
-    /** 刮风下雨 */
+    /** 刮风下雨 2004 */
     KEY_PLAY_METHOD_GUA_FENG_XIA_YU: 2004,
-    /** 一炮多响 */
+    /** 一炮多响 2005 */
     KEY_PLAY_METHOD_YI_PAO_DUO_XIANG: 2005,
-    /** 不荒庄 */
+    /** 不荒庄 2006 */
     KEY_PLAY_METHOD_BU_HUANG_ZHUANG: 2006,
-    /** 查花猪 */
+    /** 查花猪 2007 */
     KEY_PLAY_METHOD_CHA_HUA_ZHU: 2007,
-    /** 自摸加番 */
+    /** 自摸加番 2008 */
     KEY_PLAY_METHOD_ZI_MO_JIA_FAN: 2008,
-    /** 扛上开花 */
+    /** 扛上开花 2009 */
     KEY_PLAY_METHOD_KANG_SHANG_KAI_HUA: 2009,
-    /** 16番封顶 */
+    /** 16番封顶 2010 */
     KEY_PLAY_METHOD_16_FAN_FENG_DING: 2010,
-    /** 64番封顶 */
+    /** 64番封顶 2011 */
     KEY_PLAY_METHOD_64_FAN_FENG_DING: 2011,
-    /** 飘分 */
+    /** 飘分 2012 */
     KEY_PLAY_METHOD_PIAO_FEN: 2012,
-    /** 七小对 */
+    /** 七小对 2013 */
     KEY_PLAY_METHOD_QI_XIAO_DUI: 2013,
-    /**清一色 */
+    /**清一色 2014 */
     KEY_PLAY_METHOD_QING_YI_SE: 2014,
-    /** 大对对 */
+    /** 大对对 2015 */
     KEY_PLAY_METHOD_DA_DUI_DUI: 2015,
-    /** 金钩钓 */
+    /** 金钩钓 2016 */
     KEY_PLAY_METHOD_JIN_GOU_DIAO: 2016,
 };
 
@@ -217,9 +217,9 @@ export default class RuleSetting {
      * 
      * @return true = 将对, false = 不是
      */
-    isJiangDui(): boolean {
-        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIANG_DUI] == 1;
-    }
+    // isJiangDui(): boolean {
+    //     return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIANG_DUI] == 1;
+    // }
 
     /**
      * 是否一炮多响
@@ -255,6 +255,23 @@ export default class RuleSetting {
      */
     is64FanFengDing(): boolean {
         return this._oInnerMap[RuleKeyDef.KEY_PLAY_METHOD_64_FAN_FENG_DING] == 1;
+    }
+    /** 七小对 2017
+     *  
+     */
+    isQiXiaoDui(): boolean {
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QI_XIAO_DUI] == 1;
+    }
+    /** 清一色 2018
+     */
+    isQingYiSe(): boolean {
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QING_YI_SE] == 1;
+    }
+    /** 大对对 2019
+     *
+     */
+    isDaDuiDui(): boolean {
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_DA_DUI_DUI] == 1;
     }
 
     /**
@@ -299,22 +316,23 @@ export default class RuleSetting {
         // 按展示顺序列出 [规则关键字, 是否选中]
         const oCandidateList: Array<[number, boolean]> = [
             // 玩法模式
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI, this.isXueZhanDaoDi()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE, this.isXueLiuChengHe()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI, this.isXueZhanDaoDi()],  //2001
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE, this.isXueLiuChengHe()], //2002
 
             // 其他玩法
             [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG, this.isHuanSanZhang()],
             [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU, this.isGuaFengXiaYu()],
-            [RuleKeyDef.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG, this.isYiPaoDuoXiang()],
-            [RuleKeyDef.KEY_PLAY_METHOD_BU_HUANG_ZHUANG, this.isBuHuangZhuang()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG, this.isYiPaoDuoXiang()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_BU_HUANG_ZHUANG, this.isBuHuangZhuang()],
             [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU, this.isChaHuaZhu()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_JIAO, this.isChaJiao()],
             [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO, this.isJinGouDiao()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIANG_DUI, this.isJiangDui()],
             [RuleKeyDef.KEY_PLAY_METHOD_PIAO_FEN, this.isPiaoFen()],
             [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN, this.isZiMoJiaFan()],
             [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING, this.is16FanFengDing()],
-            [RuleKeyDef.KEY_PLAY_METHOD_64_FAN_FENG_DING, this.is64FanFengDing()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_64_FAN_FENG_DING, this.is64FanFengDing()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QI_XIAO_DUI, this.isQiXiaoDui()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QING_YI_SE, this.isQingYiSe()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_DA_DUI_DUI, this.isDaDuiDui()],
         ];
 
         let oTextList: Array<string> = [];

@@ -103,7 +103,40 @@ const MAX_ROUND_CONFIG: { [strKey: string]: Array<{ maxRound : number, desc: str
 export default class Optionz_MJ_sichuan_Comp extends cc.Component {
     start(): void {
         __regUIEvent(this);
+        this.checkAllWanFa();
         this.changeMaxRoundDesc();
+    }
+
+    /**
+     * 默认勾选玩法选项(2001 ~ 2016)
+     * 互斥组内只勾选第一项(血战到底、16番封顶),其余全部勾选
+     * 直接设置 isChecked 不会触发 "toggle" 事件
+     */
+    checkAllWanFa(): void {
+        let oRuleKeyAndValCompArray = this.getComponentsInChildren(RuleKeyAndValComp);
+
+        // 互斥组中非第一项的 key,默认不勾选
+        let oUncheckKeySet: { [key: number]: boolean } = {};
+
+        for (let arrGroup of WANFA_EXCLUSIVE_GROUPS) {
+            for (let nIndex = 1; nIndex < arrGroup.length; nIndex++) {
+                oUncheckKeySet[arrGroup[nIndex]] = true;
+            }
+        }
+
+        for (let oComp of oRuleKeyAndValCompArray) {
+            if (null == oComp || 
+                oComp._nKey < KEY_WANFA_MIN || 
+                oComp._nKey > KEY_WANFA_MAX) {
+                continue;
+            }
+
+            let oToggle = oComp.getComponent(cc.Toggle);
+
+            if (null != oToggle) {
+                oToggle.isChecked = !oUncheckKeySet[oComp._nKey];
+            }
+        }
     }
 
     changeMaxRoundDesc(): void {
