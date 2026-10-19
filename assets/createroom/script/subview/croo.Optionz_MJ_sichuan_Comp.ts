@@ -13,11 +13,6 @@ const KEY_MAX_ROUND   = 1004;
 const KEY_WANFA_MIN = 2001;
 const KEY_WANFA_MAX = 2016;
 
-// 互斥组:同组里只能选一个(按需修改,不需要可置空数组)
-const WANFA_EXCLUSIVE_GROUPS: number[][] = [
-    [2001, 2002],   // 血战到底 / 血流成河
-    [2010, 2011],   // 16番封顶 / 64番封顶
-];
 
 const ruleMap = {
    wangfa:[{
@@ -115,15 +110,6 @@ export default class Optionz_MJ_sichuan_Comp extends cc.Component {
     checkAllWanFa(): void {
         let oRuleKeyAndValCompArray = this.getComponentsInChildren(RuleKeyAndValComp);
 
-        // 互斥组中非第一项的 key,默认不勾选
-        let oUncheckKeySet: { [key: number]: boolean } = {};
-
-        for (let arrGroup of WANFA_EXCLUSIVE_GROUPS) {
-            for (let nIndex = 1; nIndex < arrGroup.length; nIndex++) {
-                oUncheckKeySet[arrGroup[nIndex]] = true;
-            }
-        }
-
         for (let oComp of oRuleKeyAndValCompArray) {
             if (null == oComp || 
                 oComp._nKey < KEY_WANFA_MIN || 
@@ -134,7 +120,7 @@ export default class Optionz_MJ_sichuan_Comp extends cc.Component {
             let oToggle = oComp.getComponent(cc.Toggle);
 
             if (null != oToggle) {
-                oToggle.isChecked = !oUncheckKeySet[oComp._nKey];
+                oToggle.isChecked = true
             }
         }
     }
@@ -193,40 +179,6 @@ export default class Optionz_MJ_sichuan_Comp extends cc.Component {
                 .string = oRoundConf.desc;
         }
     }
-
-    /**
-     * 玩法选项(2001 ~ 2016)toggle 回调
-     */
-    onWanFaToggle(oComp: RuleKeyAndValComp): void {
-        if (!cc.isValid(this) || !cc.isValid(oComp) || !cc.isValid(oComp.node)) {
-            return;
-        }
-
-        let bChecked = oComp.getComponent(cc.Toggle).isChecked;
-        cc.log(`玩法 ${oComp._nKey} => ${bChecked}`);
-
-        // 只在选中时处理互斥
-        if (!bChecked) {
-            return;
-        }
-
-        for (let arrGroup of WANFA_EXCLUSIVE_GROUPS) {
-            if (arrGroup.indexOf(oComp._nKey) < 0) {
-                continue;
-            }
-
-            for (let oOther of this.getComponentsInChildren(RuleKeyAndValComp)) {
-                if (oOther === oComp || 
-                    !cc.isValid(oOther) || 
-                    arrGroup.indexOf(oOther._nKey) < 0) {
-                    continue;
-                }
-
-                // 直接设置 isChecked 不会再触发 "toggle" 事件,不会死循环
-                oOther.getComponent(cc.Toggle).isChecked = false;
-            }
-        }
-    }
 }
 
 ///////////////////////////////////////////////////////////////////////
@@ -245,13 +197,6 @@ function __regUIEvent(SELF: Optionz_MJ_sichuan_Comp): void {
                 SELF.changeMaxRoundDesc();
             });
             continue;
-        }
-
-        // 玩法选项:2001 ~ 2016 全部注册
-        if (oCustomComp._nKey >= KEY_WANFA_MIN && oCustomComp._nKey <= KEY_WANFA_MAX) {
-            oCustomComp.node.on("toggle", () => {
-                SELF.onWanFaToggle(oCustomComp);
-            });
         }
     }
 }

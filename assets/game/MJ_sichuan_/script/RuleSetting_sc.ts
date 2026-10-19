@@ -60,22 +60,22 @@ const SI_CHUAN_RULE_KEY = {
  * 公共翻译表 (RuleLanguage) 里没有这些 key, 所以在本地翻译
  */
 const SI_CHUAN_RULE_TEXT: { [nKey: number]: string } = {
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI]: "血战到底",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE]: "血流成河",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG]: "换三张",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU]: "刮风下雨",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG]: "一炮多响",
-    [RuleKeyDef.KEY_PLAY_METHOD_BU_HUANG_ZHUANG]: "荒庄连庄", // (不荒庄 =荒庄连庄)
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU]: "查花猪",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN]: "自摸加番",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_KANG_SHANG_KAI_HUA]: "杠上开花",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING]: "16番封顶",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_64_FAN_FENG_DING]: "64番封顶",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_PIAO_FEN]: "飘分",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QI_XIAO_DUI]: "七小对",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QING_YI_SE]: "清一色",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_DA_DUI_DUI]: "大对对",
-    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO]: "金钩钓",
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI]: "血战到底", // 2001
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE]: "血流成河", // 2002
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG]: "换三张", // 2003
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU]: "刮风下雨", // 2004
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG]: "一炮多响", // 2005
+    [RuleKeyDef.KEY_PLAY_METHOD_BU_HUANG_ZHUANG]: "荒庄连庄", //2006 (不荒庄 =荒庄连庄)
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU]: "查花猪", // 2007
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN]: "自摸加番", // 2008
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_KANG_SHANG_KAI_HUA]: "杠上开花",// 2009
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING]: "16番封顶", // 2010
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_64_FAN_FENG_DING]: "64番封顶", // 2011
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_PIAO_FEN]: "飘分", // 2012
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QI_XIAO_DUI]: "七小对", // 2013
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QING_YI_SE]: "清一色", // 2014
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_DA_DUI_DUI]: "大对对", // 2015
+    [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO]: "金钩钓", // 2016
 };
 
 /**
@@ -96,6 +96,7 @@ export default class RuleSetting {
         if (!Array.isArray(oRuleItemArray)) {
             return;
         }
+        console.log("RuleSetting.constructor() oRuleItemArray = ", oRuleItemArray);
 
         for (let oRuleItem of oRuleItemArray) {
             if (null != oRuleItem) {
@@ -177,15 +178,6 @@ export default class RuleSetting {
     }
 
     /**
-     * 是否查叫
-     * 
-     * @return true = 查叫, false = 不查
-     */
-    isChaJiao(): boolean {
-        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_JIAO] == 1;
-    }
-
-    /**
      * 是否金钩钓
      * 
      * @return true = 金钩钓, false = 不是
@@ -213,21 +205,12 @@ export default class RuleSetting {
     }
 
     /**
-     * 是否将对
-     * 
-     * @return true = 将对, false = 不是
-     */
-    // isJiangDui(): boolean {
-    //     return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIANG_DUI] == 1;
-    // }
-
-    /**
      * 是否一炮多响
      * 
      * @return true = 一炮多响, false = 不是
      */
     isYiPaoDuoXiang(): boolean {
-        return this._oInnerMap[RuleKeyDef.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG] == 1;
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG] == 1;
     }
 
     /**
@@ -236,7 +219,7 @@ export default class RuleSetting {
      * @return true = 不荒庄, false = 荒庄
      */
     isBuHuangZhuang(): boolean {
-        return this._oInnerMap[RuleKeyDef.KEY_PLAY_METHOD_BU_HUANG_ZHUANG] == 1;
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_BU_HUANG_ZHUANG] == 1;
     }
 
     /**
@@ -245,7 +228,7 @@ export default class RuleSetting {
      * @return true = 飘分, false = 不飘
      */
     isPiaoFen(): boolean {
-        return this._oInnerMap[RuleKeyDef.KEY_PLAY_METHOD_PIAO_FEN] == 1;
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_PIAO_FEN] == 1;
     }
 
     /**
@@ -254,7 +237,7 @@ export default class RuleSetting {
      * @return true = 64番封顶, false = 不是
      */
     is64FanFengDing(): boolean {
-        return this._oInnerMap[RuleKeyDef.KEY_PLAY_METHOD_64_FAN_FENG_DING] == 1;
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_64_FAN_FENG_DING] == 1;
     }
     /** 七小对 2017
      *  
@@ -272,6 +255,12 @@ export default class RuleSetting {
      */
     isDaDuiDui(): boolean {
         return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_DA_DUI_DUI] == 1;
+    }
+    /**
+     * 杠上开花 
+     */
+    isKangShangKaiHua(): boolean {
+        return this._oInnerMap[SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_KANG_SHANG_KAI_HUA] == 1;
     }
 
     /**
@@ -316,23 +305,24 @@ export default class RuleSetting {
         // 按展示顺序列出 [规则关键字, 是否选中]
         const oCandidateList: Array<[number, boolean]> = [
             // 玩法模式
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI, this.isXueZhanDaoDi()],  //2001
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE, this.isXueLiuChengHe()], //2002
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_ZHAN_DAO_DI, this.isXueZhanDaoDi()],  //2001 血战到底
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_XUE_LIU_CHENG_HE, this.isXueLiuChengHe()], //2002 血流成河
 
             // 其他玩法
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG, this.isHuanSanZhang()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU, this.isGuaFengXiaYu()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG, this.isYiPaoDuoXiang()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_BU_HUANG_ZHUANG, this.isBuHuangZhuang()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU, this.isChaHuaZhu()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO, this.isJinGouDiao()],
-            [RuleKeyDef.KEY_PLAY_METHOD_PIAO_FEN, this.isPiaoFen()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN, this.isZiMoJiaFan()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING, this.is16FanFengDing()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_64_FAN_FENG_DING, this.is64FanFengDing()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QI_XIAO_DUI, this.isQiXiaoDui()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QING_YI_SE, this.isQingYiSe()],
-            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_DA_DUI_DUI, this.isDaDuiDui()],
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_HUAN_SAN_ZHANG, this.isHuanSanZhang()], // 2003 换三张
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_GUA_FENG_XIA_YU, this.isGuaFengXiaYu()], // 2004 刮风下雨
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_YI_PAO_DUO_XIANG, this.isYiPaoDuoXiang()], // 2005 一炮多响
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_BU_HUANG_ZHUANG, this.isBuHuangZhuang()], // 2006 不荒庄 = 荒庄连庄
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_CHA_HUA_ZHU, this.isChaHuaZhu()], // 2007 查花猪
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_JIN_GOU_DIAO, this.isJinGouDiao()], // 2016 金钩钓
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_PIAO_FEN, this.isPiaoFen()], // 2012 飘分
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_ZI_MO_JIA_FAN, this.isZiMoJiaFan()], // 2009 自摸加番
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_16_FAN_FENG_DING, this.is16FanFengDing()], // 2010 16番封顶
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_64_FAN_FENG_DING, this.is64FanFengDing()], // 2011 64番封顶
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QI_XIAO_DUI, this.isQiXiaoDui()], // 2013 七小对
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_QING_YI_SE, this.isQingYiSe()], // 2014 清一色
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_DA_DUI_DUI, this.isDaDuiDui()], // 2015 大对对
+            [SI_CHUAN_RULE_KEY.KEY_PLAY_METHOD_KANG_SHANG_KAI_HUA, this.isKangShangKaiHua()], // 2009 杠上开花
         ];
 
         let oTextList: Array<string> = [];
