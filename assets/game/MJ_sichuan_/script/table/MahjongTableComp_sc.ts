@@ -209,6 +209,9 @@ export default class MahjongTableComp extends cc.Component {
             const oLabel = oMarkNode.addComponent(cc.Label);
             oLabel.fontSize = 28;
             oLabel.lineHeight = 30;
+            // 固定节点尺寸 + 裁剪模式, 这样对齐方式才会生效 ( 自适应尺寸下上下居中无意义 )
+            oLabel.overflow = cc.Label.Overflow.CLAMP;
+            oMarkNode.setContentSize(40, 40);
             oMarkNode.color = cc.color(255, 80, 80);
             // 默认放在信息区右下角, 位置不合适就改这里, 或者在编辑器里手动放 QueMenMark 节点
             oMarkNode.setPosition(
@@ -218,7 +221,11 @@ export default class MahjongTableComp extends cc.Component {
             oPlayerInfoAreaNode.addChild(oMarkNode);
         }
 
-        oMarkNode.getComponent(cc.Label).string = strText;
+        const oMarkLabel = oMarkNode.getComponent(cc.Label);
+        oMarkLabel.string = strText;
+        // 文案水平 + 上下居中
+        oMarkLabel.horizontalAlign = cc.Label.HorizontalAlign.CENTER;
+        oMarkLabel.verticalAlign = cc.Label.VerticalAlign.CENTER;
         oMarkNode.active = true;
     }
 
