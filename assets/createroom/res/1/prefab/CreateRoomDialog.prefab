@@ -1868,7 +1868,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 1448.48,
-      "height": 1450
+      "height": 1000
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -6785,8 +6785,8 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_string": "6局(房卡x4)",
-    "_N$string": "6局(房卡x4)",
+    "_string": "6局(房卡x1)",
+    "_N$string": "6局(房卡x1)",
     "_fontSize": 40,
     "_lineHeight": 40,
     "_enableWrapText": true,
@@ -7307,8 +7307,8 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_string": "12局(房卡x4)",
-    "_N$string": "12局(房卡x4)",
+    "_string": "12局(房卡x2)",
+    "_N$string": "12局(房卡x2)",
     "_fontSize": 40,
     "_lineHeight": 40,
     "_enableWrapText": true,
@@ -7829,8 +7829,8 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_string": "24局(房卡x6)",
-    "_N$string": "24局(房卡x6)",
+    "_string": "24局(房卡x4)",
+    "_N$string": "24局(房卡x4)",
     "_fontSize": 40,
     "_lineHeight": 40,
     "_enableWrapText": true,
@@ -17681,7 +17681,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 1400,
-      "height": 800
+      "height": 1000
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -27789,8 +27789,8 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_string": "6局(房卡x4)",
-    "_N$string": "6局(房卡x4)",
+    "_string": "6局(房卡x1)",
+    "_N$string": "6局(房卡x1)",
     "_fontSize": 40,
     "_lineHeight": 40,
     "_enableWrapText": true,
@@ -28311,8 +28311,8 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_string": "12局(房卡x4)",
-    "_N$string": "12局(房卡x4)",
+    "_string": "12局(房卡x2)",
+    "_N$string": "12局(房卡x2)",
     "_fontSize": 40,
     "_lineHeight": 40,
     "_enableWrapText": true,
@@ -28833,8 +28833,8 @@
     ],
     "_srcBlendFactor": 770,
     "_dstBlendFactor": 771,
-    "_string": "24局(房卡x6)",
-    "_N$string": "24局(房卡x6)",
+    "_string": "24局(房卡x4)",
+    "_N$string": "24局(房卡x4)",
     "_fontSize": 40,
     "_lineHeight": 40,
     "_enableWrapText": true,
@@ -30843,7 +30843,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 1400,
-      "height": 1450
+      "height": 1000
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -46068,7 +46068,7 @@
     "_layoutSize": {
       "__type__": "cc.Size",
       "width": 1448.48,
-      "height": 1450
+      "height": 1000
     },
     "_resize": 1,
     "_N$layoutType": 2,

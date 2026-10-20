@@ -80,15 +80,15 @@ const MAX_ROUND_CONFIG: { [strKey: string]: Array<{ maxRound : number, desc: str
     ],
 
     "1/4": [
-        { maxRound: 6, desc: "6局(房卡x4)", }, 
-        { maxRound: 12, desc: "12局(房卡x6)", },
-        { maxRound: 24, desc: "24局(房卡x8)", },
+        { maxRound: 6, desc: "6局(房卡x1)", }, 
+        { maxRound: 12, desc: "12局(房卡x2)", },
+        { maxRound: 24, desc: "24局(房卡x4)", },
     ],
 
     "2/4": [
-        { maxRound: 4, desc: "4局(房卡x2/人)2", }, 
+        { maxRound: 4, desc: "4局(房卡x1/人)2", }, 
         { maxRound: 8, desc: "8局(房卡x2/人)", }, 
-        { maxRound: 16, desc: "16局(房卡x3/人)", },
+        { maxRound: 16, desc: "16局(房卡x2/人)", },
         { maxRound: 32, desc: "32局(房卡x4/人)", },
     ]
 };

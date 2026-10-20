@@ -14,9 +14,9 @@ const KEY_MAX_CIRCLE  = 1005; // 最大圈数
 const MAX_ROUND_AND_MAX_CIRCLE_CONFIG: { [strKey: string]: Array<{ maxRound : number, maxCircle: number, desc: string, }> } = {
     // 亲友圈圈主支付 / 2人
     "0/2": [ 
-        { maxRound: +6, maxCircle: 0, desc: "6局(房卡x4)",  }, 
-        { maxRound: 12, maxCircle: 0, desc: "12局(房卡x4)", }, 
-        { maxRound: 24, maxCircle: 0, desc: "24局(房卡x6)", },
+        { maxRound: +6, maxCircle: 0, desc: "6局(房卡x1)",  }, 
+        { maxRound: 12, maxCircle: 0, desc: "12局(房卡x2)", }, 
+        { maxRound: 24, maxCircle: 0, desc: "24局(房卡x4)", },
     ],
 
     // 亲友圈圈主支付 / 3人
@@ -37,9 +37,9 @@ const MAX_ROUND_AND_MAX_CIRCLE_CONFIG: { [strKey: string]: Array<{ maxRound : nu
     ///////////////////////////////////////////////////////////////
     // 房主支付 / 2人
     "1/2": [ 
-        { maxRound: +6, maxCircle: 0, desc: "6局(房卡x4)",  }, 
-        { maxRound: 12, maxCircle: 0, desc: "12局(房卡x4)", }, 
-        { maxRound: 24, maxCircle: 0, desc: "24局(房卡x6)", },
+        { maxRound: +6, maxCircle: 0, desc: "6局(房卡x1)",  }, 
+        { maxRound: 12, maxCircle: 0, desc: "12局(房卡x2)", }, 
+        { maxRound: 24, maxCircle: 0, desc: "24局(房卡x4)", },
     ],
 
     // 房主支付 / 3人

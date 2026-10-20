@@ -13,9 +13,6 @@ import RoomInfoDialogComp from "./subview/RoomInfoDialogComp_sc";
 import RuleSetting from "./RuleSetting_sc";
 import UserData from "../../../bizdata/script/UserData";
 import { mod_chatServerProtocol, mod_MJ_sichuan_Protocol } from "./msg/AllMsg.ver_MJ_sichuan_";
-import SceneXLoader from "../../../comm/script/SceneXLoader";
-import CachedData from "../../../bizdata/script/CachedData";
-import CachingKeyDef from "../../../bizdata/script/CachingKeyDef";
 //#endregion
 
 let _nQuitTimeoutId: number = 0;
@@ -31,13 +28,24 @@ export function clearQuitTimeout(): void {
 function __setQuitTimeout(SELF: MJ_sichuan_Scene): void {
     clearQuitTimeout();
     _nQuitTimeoutId = setTimeout(() => {
-        cc.warn("[QuitRoomTimeout] 超时未收到回包，强制返回大厅");
         _nQuitTimeoutId = 0;
-        CachedData.getInstance().remove(CachingKeyDef.CACHED_ROOM);
-        CachedData.getInstance().set(CachingKeyDef.JUST_QUITTED_ROOM, true);
-        SceneXLoader.loadHallScene();
+
+        // 多人房间退出会先进入解散投票, 服务端不会立即返回退出成功.
+        // 超时不能自行退出或清空房间数据, 只做一次房间状态探测,
+        // 房间是否已经结束由服务端的回包 ( -30001 / 解散成功 / 同步数据为空 ) 决定.
+        if (null == SELF || SELF.isLeavingRoom()) {
+            return;
+        }
+
+        cc.warn("[QuitRoomTimeout] 超时未收到退出回包, 仅探测房间状态, 不自行退出");
+        SELF.setProbingRoom(true);
+        MsgBus.getInstance().sendMsg(
+            mod_MJ_sichuan_Protocol.msg.MJ_sichuan_MsgCodeDef._SyncRoomDataCmd,
+            mod_MJ_sichuan_Protocol.msg.SyncRoomDataCmd.create({
+            })
+        );
     }, 60000);
-    cc.log("[QuitRoomTimeout] 已设置 60 秒超时兜底");
+    cc.log("[QuitRoomTimeout] 已设置 60 秒超时探测");
 }
 
 function __sendQuitMsg(SELF: MJ_sichuan_Scene, nMsgCode: number, oMsgBody: any): void {
