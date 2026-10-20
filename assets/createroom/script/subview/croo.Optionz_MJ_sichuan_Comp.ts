@@ -98,7 +98,7 @@ const MAX_ROUND_CONFIG: { [strKey: string]: Array<{ maxRound : number, desc: str
 export default class Optionz_MJ_sichuan_Comp extends cc.Component {
     start(): void {
         __regUIEvent(this);
-        this.checkAllWanFa();
+        // this.checkAllWanFa();
         this.changeMaxRoundDesc();
     }
 

@@ -1802,8 +1802,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        0,
-        0,
+        3.11099999999999,
+        6.22199999999998,
         0,
         0,
         0,
@@ -1868,7 +1868,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 1448.48,
-      "height": 1000
+      "height": 1450
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1919,7 +1919,7 @@
         "__id__": 75
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 469
@@ -30823,7 +30823,7 @@
         "__id__": 863
       }
     ],
-    "_active": false,
+    "_active": true,
     "_components": [
       {
         "__id__": 1237
@@ -30855,7 +30855,7 @@
       "ctor": "Float64Array",
       "array": [
         0,
-        -1000,
+        0,
         0,
         0,
         0,
@@ -33987,8 +33987,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        738.482,
-        -850.35,
+        747.565,
+        -816.446,
         0,
         0,
         0,
@@ -34030,7 +34030,7 @@
         "__id__": 917
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 920
@@ -34070,8 +34070,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        -503.896,
-        0,
+        -118.159,
+        -357.74,
         0,
         0,
         0,
@@ -34606,8 +34606,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        -100.072,
-        5.032,
+        -526.249,
+        -13.633,
         0,
         0,
         0,
@@ -35091,7 +35091,7 @@
         "__id__": 946
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 949
@@ -35653,8 +35653,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        275.762,
-        -3.048,
+        -91.31,
+        0.063,
         0,
         0,
         0,
@@ -35919,7 +35919,7 @@
     },
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 120,
+      "width": 160,
       "height": 50.4
     },
     "_anchorPoint": {
@@ -36150,7 +36150,7 @@
         "__id__": 975
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 978
@@ -36190,8 +36190,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        -516.903,
-        -126.754,
+        -115.613,
+        -232.52,
         0,
         0,
         0,
@@ -36726,8 +36726,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        -100,
-        -200,
+        282.626,
+        -4.021,
         0,
         0,
         0,
@@ -37211,7 +37211,7 @@
         "__id__": 1004
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 1007
@@ -37733,7 +37733,7 @@
         "__id__": 1018
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 1021
@@ -38255,7 +38255,7 @@
         "__id__": 1032
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 1035
@@ -38814,8 +38814,8 @@
       "__type__": "TypedArray",
       "ctor": "Float64Array",
       "array": [
-        -98.178,
-        -313.596,
+        -524.355,
+        -126.949,
         0,
         0,
         0,
@@ -39299,7 +39299,7 @@
         "__id__": 1060
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 1063
@@ -39821,7 +39821,7 @@
         "__id__": 1074
       }
     ],
-    "_active": true,
+    "_active": false,
     "_components": [
       {
         "__id__": 1077
@@ -46068,7 +46068,7 @@
     "_layoutSize": {
       "__type__": "cc.Size",
       "width": 1448.48,
-      "height": 1000
+      "height": 1450
     },
     "_resize": 1,
     "_N$layoutType": 2,
@@ -46131,10 +46131,10 @@
     "alignMode": 1,
     "_target": null,
     "_alignFlags": 45,
-    "_left": 0,
-    "_right": 0,
-    "_top": 0,
-    "_bottom": 0,
+    "_left": 3.11099999999998,
+    "_right": -3.11099999999998,
+    "_top": -6.221999999999974,
+    "_bottom": 6.221999999999974,
     "_verticalCenter": 0,
     "_horizontalCenter": 0,
     "_isAbsLeft": true,
