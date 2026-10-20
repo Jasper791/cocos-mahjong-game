@@ -228,7 +228,7 @@ function __button_quitRoom_onTouchEnd(SELF: MJ_guangdong_Scene): void {
                 }
 
                 oConfirmDialog
-                    .putContentWordz(bIsRoomOwner ? "当前房间只有您一人，是否确定解散房间？" : "当前房间只有您一人，是否确定退出房间？")
+                    .putContentWordz(bIsRoomOwner ? "是否确定解散房间？" : "是否确定退出房间？")
                     .renewDisplay();
 
                 oConfirmDialog.onCancel = () => {
