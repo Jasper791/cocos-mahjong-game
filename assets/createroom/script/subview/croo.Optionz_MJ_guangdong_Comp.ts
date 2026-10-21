@@ -18,15 +18,15 @@ const MAX_ROUND_AND_MAX_CIRCLE_CONFIG: { [strKey: string]: Array<{ maxRound : nu
     ],
 
     "0/3": [
-        { maxRound: +5, maxCircle: 0, desc: "5局(房卡x4)", }, 
-        { maxRound: 10, maxCircle: 0, desc: "10局(房卡x4)", }, 
-        { maxRound: 20, maxCircle: 0, desc: "20局(房卡x6)", },
+        { maxRound: +5, maxCircle: 0, desc: "5局(房卡x1)", }, 
+        { maxRound: 10, maxCircle: 0, desc: "10局(房卡x2)", }, 
+        { maxRound: 20, maxCircle: 0, desc: "20局(房卡x4)", },
     ],
 
     "0/4": [
-        { maxRound: 0, maxCircle: 1, desc: "1圈(房卡x4)", }, 
-        { maxRound: 0, maxCircle: 2, desc: "2圈(房卡x4)", }, 
-        { maxRound: 0, maxCircle: 4, desc: "4圈(房卡x6)", },
+        { maxRound: 0, maxCircle: 1, desc: "1圈(房卡x1)", }, 
+        { maxRound: 0, maxCircle: 2, desc: "2圈(房卡x1)", }, 
+        { maxRound: 0, maxCircle: 4, desc: "4圈(房卡x1)", },
     ],
 
     "1/2": [ 
@@ -36,15 +36,15 @@ const MAX_ROUND_AND_MAX_CIRCLE_CONFIG: { [strKey: string]: Array<{ maxRound : nu
     ],
 
     "1/3": [
-        { maxRound: +5, maxCircle: 0, desc: "5局(房卡x4)",  }, 
-        { maxRound: 10, maxCircle: 0, desc: "10局(房卡x4)", }, 
-        { maxRound: 20, maxCircle: 0, desc: "20局(房卡x6)", },
+        { maxRound: +5, maxCircle: 0, desc: "5局(房卡x1)",  }, 
+        { maxRound: 10, maxCircle: 0, desc: "10局(房卡x2)", }, 
+        { maxRound: 20, maxCircle: 0, desc: "20局(房卡x4)", },
     ],
 
     "1/4": [
-        { maxRound: 0, maxCircle: 1, desc: "1圈(房卡x4)", }, 
-        { maxRound: 0, maxCircle: 2, desc: "2圈(房卡x4)", }, 
-        { maxRound: 0, maxCircle: 4, desc: "4圈(房卡x6)", },
+        { maxRound: 0, maxCircle: 1, desc: "1圈(房卡x1)", }, 
+        { maxRound: 0, maxCircle: 2, desc: "2圈(房卡x1)", }, 
+        { maxRound: 0, maxCircle: 4, desc: "4圈(房卡x1)", },
     ],
 
     "2/2": [

@@ -261,6 +261,7 @@ export default class MahjongTableComp extends cc.Component {
                 doLoad(oLoadedBundle);
             });
         }
+        cc.log(`QueMen seat=${nSeatIndexAtClient} size=${oMarkNode.width}x${oMarkNode.height} scale=${oMarkNode.scale} sizeMode=${oSprite.sizeMode}`);
     }
 
     /**
