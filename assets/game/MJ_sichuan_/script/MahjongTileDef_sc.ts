@@ -227,6 +227,26 @@ export default class MahjongTileDef {
     }
 
     /**
+     * 把缺门编号转成定缺图标的资源路径 ( 相对 bundle, 不带扩展名 )
+     * 图片文件名: 万 = wang, 条 = tiao, 饼 = ton
+     * 
+     * @param nQueMen 缺门编号
+     * @return 图标路径, 未定缺返回空字符串
+     */
+    static queMenToImgPath(nQueMen: number): string {
+        switch (MahjongTileDef.queMenToSuit(nQueMen)) {
+            case SUIT_WAN:
+                return "0/img/icon-dingque-wang";
+            case SUIT_TIAO:
+                return "0/img/icon-dingque-tiao";
+            case SUIT_BING:
+                return "0/img/icon-dingque-ton";
+            default:
+                return "";
+        }
+    }
+
+    /**
      * 获取麻将牌花色
      * 
      * @param nVal 麻将牌数值

@@ -24,6 +24,9 @@ import { __updateMahjongOutput } from "./__updateMahjongOutput_sc";
 // @const
 const { ccclass } = cc._decorator;
 
+
+const QUE_MEN_ICON_BUNDLE_NAME = "game_res";
+
 /**
  * 玩家数据
  */
@@ -193,10 +196,10 @@ export default class MahjongTableComp extends cc.Component {
             return;
         }
 
-        const strText = MahjongTileDef.queMenToText(nQueMen);
+        const strImgPath = MahjongTileDef.queMenToImgPath(nQueMen);
         let oMarkNode = cc.find("QueMenMark", oPlayerInfoAreaNode);
 
-        if ("" == strText) {
+        if ("" == strImgPath) {
             if (null != oMarkNode) {
                 oMarkNode.active = false;
             }
@@ -206,13 +209,6 @@ export default class MahjongTableComp extends cc.Component {
         if (null == oMarkNode) {
             // 编辑器里没放 QueMenMark 节点时, 动态创建一个
             oMarkNode = new cc.Node("QueMenMark");
-            const oLabel = oMarkNode.addComponent(cc.Label);
-            oLabel.fontSize = 24;
-            oLabel.lineHeight = 30;
-            // 固定节点尺寸 + 裁剪模式, 这样对齐方式才会生效 ( 自适应尺寸下上下居中无意义 )
-            oLabel.overflow = cc.Label.Overflow.CLAMP;
-            oMarkNode.setContentSize(100, 40);
-            oMarkNode.color = cc.color(255, 80, 80);
             // 默认放在信息区右下角, 位置不合适就改这里, 或者在编辑器里手动放 QueMenMark 节点
             oMarkNode.setPosition(
                 oPlayerInfoAreaNode.width / 2 - 30,
@@ -221,14 +217,66 @@ export default class MahjongTableComp extends cc.Component {
             oPlayerInfoAreaNode.addChild(oMarkNode);
         }
 
-        const oMarkLabel = oMarkNode.getComponent(cc.Label);
-        oMarkLabel.string = strText;
-        // 禁止自动换行, 避免 "缺万" 被挤成两行
-        oMarkLabel.enableWrapText = false;
-        // 文案水平 + 上下居中
-        oMarkLabel.horizontalAlign = cc.Label.HorizontalAlign.CENTER;
-        oMarkLabel.verticalAlign = cc.Label.VerticalAlign.CENTER;
+        // 如果节点上原来挂的是文字, 关掉它, 改用图片
+        const oOldLabel = oMarkNode.getComponent(cc.Label);
+
+        if (null != oOldLabel) {
+            oOldLabel.enabled = false;
+        }
+
+        let oSprite = oMarkNode.getComponent(cc.Sprite);
+
+        if (null == oSprite) {
+            oSprite = oMarkNode.addComponent(cc.Sprite);
+            oSprite.sizeMode = cc.Sprite.SizeMode.CUSTOM;
+            oSprite.trim = false;
+            // 动态创建的节点给一个默认尺寸, 编辑器里手动放的节点用编辑器里的尺寸
+            oMarkNode.setContentSize(36, 36);
+            oMarkNode.color = cc.Color.WHITE;
+        }
+
+        // 先显示出来, 图片加载回来前保持上一张 ( 有缓存时几乎是同步的 )
         oMarkNode.active = true;
+
+        const oMarkSprite = oSprite;
+
+        const doLoad = (oBundle: cc.AssetManager.Bundle) => {
+            oBundle.load(strImgPath, cc.SpriteFrame, (oErr: Error, oFrame: cc.SpriteFrame) => {
+                if (null != oErr) {
+                    cc.warn(`加载定缺图标失败: ${QUE_MEN_ICON_BUNDLE_NAME}/${strImgPath}`, oErr);
+                    return;
+                }
+
+                if (!oMarkSprite.isValid) {
+                    return;
+                }
+
+                // 异步加载回来后, 缺门可能已经变了, 再校验一次
+                const oCurrPlayerData = this._oPlayerDataMap[nUserId];
+
+                if (null == oCurrPlayerData || MahjongTileDef.queMenToImgPath(oCurrPlayerData.queMen) != strImgPath) {
+                    return;
+                }
+
+                oMarkSprite.spriteFrame = oFrame;
+            });
+        };
+
+        const oBundle = cc.assetManager.getBundle(QUE_MEN_ICON_BUNDLE_NAME);
+
+        if (null != oBundle) {
+            doLoad(oBundle);
+        } else {
+            // bundle 还没加载过, 先加载 bundle
+            cc.assetManager.loadBundle(QUE_MEN_ICON_BUNDLE_NAME, (oErr: Error, oLoadedBundle: cc.AssetManager.Bundle) => {
+                if (null != oErr) {
+                    cc.warn(`加载 bundle 失败: ${QUE_MEN_ICON_BUNDLE_NAME}`, oErr);
+                    return;
+                }
+
+                doLoad(oLoadedBundle);
+            });
+        }
     }
 
     /**
