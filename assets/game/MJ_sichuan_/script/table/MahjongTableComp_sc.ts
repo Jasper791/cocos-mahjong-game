@@ -206,23 +206,6 @@ export default class MahjongTableComp extends cc.Component {
             return;
         }
 
-        if (null == oMarkNode) {
-            // 编辑器里没放 QueMenMark 节点时, 动态创建一个
-            oMarkNode = new cc.Node("QueMenMark");
-            // 默认放在信息区右下角, 位置不合适就改这里, 或者在编辑器里手动放 QueMenMark 节点
-            oMarkNode.setPosition(
-                oPlayerInfoAreaNode.width / 2 - 30,
-                -oPlayerInfoAreaNode.height / 2 + 20
-            );
-            oPlayerInfoAreaNode.addChild(oMarkNode);
-        }
-
-        // 如果节点上原来挂的是文字, 关掉它, 改用图片
-        const oOldLabel = oMarkNode.getComponent(cc.Label);
-
-        if (null != oOldLabel) {
-            oOldLabel.enabled = false;
-        }
 
         let oSprite = oMarkNode.getComponent(cc.Sprite);
 
@@ -239,6 +222,7 @@ export default class MahjongTableComp extends cc.Component {
         oMarkNode.active = true;
 
         const oMarkSprite = oSprite;
+        oMarkNode.zIndex = cc.macro.MAX_ZINDEX;
 
         const doLoad = (oBundle: cc.AssetManager.Bundle) => {
             oBundle.load(strImgPath, cc.SpriteFrame, (oErr: Error, oFrame: cc.SpriteFrame) => {
