@@ -36,9 +36,9 @@ const MAX_ROUND_AND_MAX_CIRCLE_CONFIG: { [strKey: string]: Array<{ maxRound : nu
     ],
 
     "1/3": [
-        { maxRound: +5, maxCircle: 0, desc: "5局(房卡x1)",  }, 
-        { maxRound: 10, maxCircle: 0, desc: "10局(房卡x2)", }, 
-        { maxRound: 20, maxCircle: 0, desc: "20局(房卡x4)", },
+        { maxRound: +6, maxCircle: 0, desc: "6局(房卡x1)",  }, 
+        { maxRound: 12, maxCircle: 0, desc: "12局(房卡x2)", }, 
+        { maxRound: 24, maxCircle: 0, desc: "24局(房卡x4)", },
     ],
 
     "1/4": [
@@ -54,9 +54,9 @@ const MAX_ROUND_AND_MAX_CIRCLE_CONFIG: { [strKey: string]: Array<{ maxRound : nu
     ],
 
     "2/3": [
-        { maxRound: +5, maxCircle: 0, desc: "5局(房卡x2/人)",  }, 
-        { maxRound: 10, maxCircle: 0, desc: "10局(房卡x2/人)", },
-        { maxRound: 20, maxCircle: 0, desc: "20局(房卡x2/人)", },
+        { maxRound: +6, maxCircle: 0, desc: "6局(房卡x1/人)",  }, 
+        { maxRound: 12, maxCircle: 0, desc: "12局(房卡x2/人)", },
+        { maxRound: 24, maxCircle: 0, desc: "24局(房卡x4/人)", },
     ],
 
     "2/4": [
