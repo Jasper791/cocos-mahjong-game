@@ -14,6 +14,14 @@ let ethers: any = null;
 
 const NATIVE_TOKEN_ADDRESS = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE';
 
+function fractionToNumber(value: string) {
+	if (!value) { return 1; }
+	var parts = String(value).split('/').map(Number);
+	var a = parts[0], b = parts[1];
+	if (!b) { return a || 1; }
+	return a / b;
+}
+
 async function ensureEthersLoaded(): Promise<any> {
     if (ethers) return ethers;
 
@@ -861,7 +869,7 @@ export class ExchangeRoomCard extends cc.Component {
         }
 
         const decimals = this.selectedTokenConfig.decimals;
-        const roomcardPerToken = parseFloat(this.selectedTokenConfig.roomcardPerToken) || 1;
+        const roomcardPerToken = fractionToNumber(this.selectedTokenConfig.roomcardPerToken) || 1;
         const displayAmount = buyCount * roomcardPerToken;
 
         const tokenAmount = ethers.utils.parseUnits(
@@ -939,7 +947,7 @@ export class ExchangeRoomCard extends cc.Component {
             console.info('[ExchangeRoomCard] 切换链后重建 provider，钱包地址:', newWalletAddress);
 
             // 计算代币数量（与德州 card.ts 一致）
-            const roomCardPerToken = parseFloat(this.selectedTokenConfig.roomcardPerToken) || 1;
+            const roomCardPerToken = fractionToNumber(this.selectedTokenConfig.roomcardPerToken) || 1;
             const tokensPerRoomCard = roomCardPerToken > 0 ? roomCardPerToken : 1;
             const totalTokens = (buyCount * tokensPerRoomCard).toString();
             const tokenAmount = ethers.utils.parseUnits(totalTokens, tokenDecimals);
