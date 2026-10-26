@@ -51,9 +51,9 @@ const MAX_ROUND_AND_MAX_CIRCLE_CONFIG: { [strKey: string]: Array<{ maxRound : nu
 
     // 房主支付 / 4人
     "1/4": [
-        { maxRound: 0, maxCircle: 1, desc: "1圈(房卡x1)", }, 
-        { maxRound: 0, maxCircle: 2, desc: "2圈(房卡x1)", }, 
-        { maxRound: 0, maxCircle: 4, desc: "4圈(房卡x1)", },
+        { maxRound: +6, maxCircle: 0, desc: "6局(房卡x1)", }, 
+        { maxRound: 12, maxCircle: 0, desc: "12局(房卡x2)", }, 
+        { maxRound: 24, maxCircle: 0, desc: "24局(房卡x4)", },
     ],
 
     ///////////////////////////////////////////////////////////////
@@ -149,8 +149,8 @@ export default class Optionz_MJ_weihai_Comp extends cc.Component {
             }
         }
 
-        cc.find("ValGroup/Option_JvShu_",   this.node).active = (nMaxPlayer <= 3);
-        cc.find("ValGroup/Option_QuanShu_", this.node).active = (nMaxPlayer >= 4);
+        // cc.find("ValGroup/Option_JvShu_",   this.node).active = (nMaxPlayer <= 3);
+        // cc.find("ValGroup/Option_QuanShu_", this.node).active = (nMaxPlayer >= 4);
 
         let strTempKey = `${nPaymentWay}/${nMaxPlayer}`;
 
